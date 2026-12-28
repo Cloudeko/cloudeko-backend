@@ -50,6 +50,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.io.TempDirDeletionStrategy;
 
 class NativeBinaryIT {
 
@@ -59,7 +60,7 @@ class NativeBinaryIT {
   private final Vertx vertx = Vertx.vertx();
   private final HttpClient http = vertx.createHttpClient();
 
-  @TempDir
+  @TempDir(deletionStrategy = TempDirDeletionStrategy.IgnoreFailures.class)
   private Path folder;
 
   private Process process;
