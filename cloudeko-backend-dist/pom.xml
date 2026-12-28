@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>dev.cloudeko</groupId>
+    <artifactId>cloudeko-backend-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>cloudeko-backend-dist</artifactId>
+
+  <name>Cloudeko Backend - Command</name>
+  <description>The command cloudeko-backend, which runs the service and administers it, and its native binary.</description>
+
+  <properties>
+    <executable.extension/>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.cloudeko</groupId>
+      <artifactId>cloudeko-backend</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.cloudeko</groupId>
+      <artifactId>cloudeko-backend-api</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.eatthepath</groupId>
+      <artifactId>java-otp</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>commons-codec</groupId>
+      <artifactId>commons-codec</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <useModulePath>false</useModulePath>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>io.github.ascopes</groupId>
+        <artifactId>protobuf-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>generate</id>
+            <phase>none</phase>
+          </execution>
+          <execution>
+            <id>generate-test</id>
+            <goals>
+              <goal>generate-test</goal>
+            </goals>
+            <configuration>
+              <sourceDirectories>
+                <sourceDirectory>${project.basedir}/../cloudeko-backend-api/src/test/protobuf</sourceDirectory>
+              </sourceDirectories>
+              <importPaths>
+                <importPath>${project.basedir}/../proto</importPath>
+              </importPaths>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.graalvm.buildtools</groupId>
+            <artifactId>native-maven-plugin</artifactId>
+            <configuration>
+              <imageName>cloudeko-backend</imageName>
+              <mainClass>dev.cloudeko.backend.dist.Main</mainClass>
+              <buildArgs combine.children="append">
+                <!-- The driver for SQL Server reads text in the encodings of Windows. -->
+                <buildArg>-H:+AddAllCharsets</buildArg>
+              </buildArgs>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <useModulePath>false</useModulePath>
+              <systemPropertyVariables>
+                <cloudeko.backend.binary>${project.build.directory}/cloudeko-backend${executable.extension}</cloudeko.backend.binary>
+              </systemPropertyVariables>
+            </configuration>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>integration-test</goal>
+                  <goal>verify</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- native-image names the binary with .exe on Windows. -->
+    <profile>
+      <id>windows</id>
+      <activation>
+        <os>
+          <family>windows</family>
+        </os>
+      </activation>
+      <properties>
+        <executable.extension>.exe</executable.extension>
+      </properties>
+    </profile>
+  </profiles>
+</project>

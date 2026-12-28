@@ -1,0 +1,333 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AuthenticationServiceProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Signs people in and issues the tokens that identify them.
+//
+// A sign-in is a flow, which can have several steps. `StartFlow` starts it. The application then calls `ContinueFlow`
+// for each step, until the status of the flow is `COMPLETE`.
+//
+// Only a service can use these calls, so each one sends the token of a connection. With the token of an account, a call
+// fails with `PERMISSION_DENIED`.
+service AuthenticationService {
+  // Starts a flow. Fails with `NOT_FOUND` when no flow has this name. There are the following flows:
+  //
+  // - `sign-in` signs a person in and creates a session.
+  // - `recover-password` sets a new password after the person has entered a code that the application sent to them. It
+  //   does not create a session.
+  // - `change-password` sets a new password for an account that is signed in.
+  // - `add-totp`, `add-passkey`, `add-provider`, and `add-recovery-codes` add a factor to an account that is signed in.
+  rpc StartFlow(StartFlowRequest) returns (AuthenticationFlow);
+
+  // Returns a flow at its current step, without the tokens and codes that `ContinueFlow` returns only once. Fails with
+  // `NOT_FOUND` when the flow does not exist or has expired.
+  rpc GetFlow(GetFlowRequest) returns (AuthenticationFlow);
+
+  // Continues a flow with what the person entered, and returns the flow at its next step. It fails in these cases:
+  //
+  // - `PERMISSION_DENIED` when the password or the code is wrong. An unknown username fails in the same way. The flow
+  //   stays at its step, and the person can try again.
+  // - `RESOURCE_EXHAUSTED` after 5 wrong attempts. The person must start a new flow.
+  // - `INVALID_ARGUMENT` when the current step does not offer this method.
+  // - `FAILED_PRECONDITION` when the account cannot sign in, for example because it is disabled.
+  // - `ABORTED` when the flow has another revision than the request.
+  // - `NOT_FOUND` when the flow does not exist or has expired.
+  rpc ContinueFlow(ContinueFlowRequest) returns (AuthenticationFlow);
+
+  // Exchanges a refresh token for new tokens and extends the session. A refresh token can be used once. When it is used
+  // again, someone has copied it, so the backend ends the session. Fails with `UNAUTHENTICATED` when the token is not
+  // valid or the session has ended.
+  rpc RefreshSession(RefreshSessionRequest) returns (Tokens);
+
+  // Ends the session of an access token. Fails with `UNAUTHENTICATED` when the token is not valid.
+  rpc SignOut(SignOutRequest) returns (google.protobuf.Empty);
+
+  // Exchanges an access token for a Transaction Token, which services send to each other while they process one
+  // request. Fails with `UNAUTHENTICATED` when the access token is not valid.
+  rpc IssueTransactionToken(IssueTransactionTokenRequest) returns (TransactionToken);
+
+  // Exchanges a Transaction Token for a new one with the same account and transaction. The old token can have expired
+  // already. Fails with `UNAUTHENTICATED` when the session has ended, or when the transaction began more than 24 h ago.
+  rpc RenewTransactionToken(RenewTransactionTokenRequest) returns (TransactionToken);
+
+  // Issues a token that identifies the service of the connection in place of an account. A service adds it to a call or
+  // an event that no request caused. The token gives no access to records.
+  rpc IssueServiceToken(IssueServiceTokenRequest) returns (TransactionToken);
+}
+
+// A way in which a person can prove who they are.
+enum Method {
+  // Not a method.
+  METHOD_UNSPECIFIED = 0;
+  // The password of the account.
+  METHOD_PASSWORD = 1;
+  // A code from an authenticator app.
+  METHOD_TOTP = 2;
+  // A passkey on a device of the person.
+  METHOD_PASSKEY = 3;
+  // One of the recovery codes that the person has written down. Each code can be used once.
+  METHOD_RECOVERY_CODE = 4;
+
+  // A code that the application sends to the person, for example by email.
+  METHOD_CODE = 5;
+
+  // An account at an identity provider, such as Google.
+  METHOD_PROVIDER = 6;
+}
+
+// The request of `StartFlow`.
+message StartFlowRequest {
+  // The name of the flow, such as `sign-in`. Required.
+  string definition = 1;
+
+  // The access token of the person. Required, except for `sign-in` and `recover-password`, where it is empty.
+  string access_token = 2;
+}
+
+// The request of `GetFlow`.
+message GetFlowRequest {
+  // The id of the flow. Required.
+  string id = 1;
+
+  // An access token of the account that started the flow. Required, except for `sign-in` and `recover-password`, where
+  // it is empty.
+  string access_token = 2;
+}
+
+// A sign-in that is in progress, or a change to how an account signs in.
+message AuthenticationFlow {
+  // What a flow needs next.
+  enum Status {
+    // Not a status.
+    STATUS_UNSPECIFIED = 0;
+    // The flow needs a password, a passkey, or an account at an identity provider. The flow `recover-password` needs
+    // the code that the application sent.
+    NEEDS_FIRST_FACTOR = 1;
+    // The flow needs a second factor, such as a code from an authenticator app.
+    NEEDS_SECOND_FACTOR = 2;
+    // The flow needs a new password.
+    NEEDS_NEW_PASSWORD = 3;
+
+    // The flow needs the factor that the person is adding, such as the first code from a new authenticator app.
+    NEEDS_NEW_FACTOR = 4;
+    // The flow is complete.
+    COMPLETE = 5;
+  }
+
+  // The id of the flow, which stays the same at every step.
+  string id = 1;
+
+  // The revision of the flow, which changes with every step. `ContinueFlow` requires the current one.
+  int64 revision = 2;
+
+  // What the flow needs next.
+  Status status = 3;
+
+  // The methods that the person can use for this step. Empty when the flow is complete.
+  repeated Challenge challenges = 4;
+
+  // The codes that the application must send to the person. Only the response to `send_code` has them. The application
+  // must not send a code to the browser, because the code proves that the person can read the messages of this address.
+  repeated Delivery deliveries = 5;
+
+  // The display name of the client application that the person signs in to, such as `Grafana`. Empty when the sign-in
+  // is not for a client application.
+  string client_name = 6;
+
+  // The time at which the flow expires, which is 15 min after its start.
+  google.protobuf.Timestamp expire_time = 7;
+
+  // The tokens of the new session. Only the response that completes a `sign-in` has them.
+  Tokens tokens = 8;
+
+  // The URL to which the application must send the browser, so that the person returns to the client application. It
+  // can be used once. Only the response that completes the flow has it, and it is empty when the sign-in is not for a
+  // client application.
+  string redirect_url = 9;
+
+  // The new recovery codes, for the person to write down. Only the response that completes `add-recovery-codes` has
+  // them.
+  repeated string recovery_codes = 10;
+}
+
+// A method that the person can use for the current step of a flow.
+message Challenge {
+  // The method.
+  Method method = 1;
+
+  // The options that the page passes to the browser to use or to create a passkey, as JSON. Empty for every other
+  // method.
+  string passkey_options = 2;
+
+  // The `otpauth` URI that adds the account to a new authenticator app, usually shown as a QR code. Empty when no app
+  // is being added.
+  string totp_uri = 3;
+
+  // The name of the identity provider, such as `google`. Empty for every other method.
+  string provider = 4;
+
+  // The URL to which the page sends the browser to sign in at the identity provider. Empty for every other method.
+  string provider_url = 5;
+}
+
+// A code that the application must send to a person.
+message Delivery {
+  // The email address of the account.
+  string recipient = 1;
+
+  // The code.
+  string code = 2;
+  // The time at which the code expires.
+  google.protobuf.Timestamp expire_time = 3;
+}
+
+// The request of `ContinueFlow`.
+message ContinueFlowRequest {
+  // The id of the flow. Required.
+  string id = 1;
+  // The revision of the flow that the person saw. Required.
+  int64 revision = 2;
+
+  // An access token of the account that started the flow. Required, except for `sign-in` and `recover-password`, where
+  // it is empty.
+  string access_token = 3;
+
+  // What the person entered. Exactly one is required.
+  oneof answer {
+    // Who signs in. The flow `sign-in` needs this before a passkey.
+    IdentifierAnswer identifier = 4;
+    // The password of the account.
+    PasswordAnswer password = 5;
+    // A code from an authenticator app.
+    CodeAnswer totp = 6;
+    // What the browser returned for a passkey.
+    PasskeyAnswer passkey = 7;
+    // A recovery code.
+    CodeAnswer recovery_code = 8;
+    // What the identity provider returned.
+    ProviderAnswer provider = 9;
+    // The account that needs a code to recover its password. The response has the code in `deliveries`. When no account
+    // with an email address matches, `deliveries` is empty.
+    IdentifierAnswer send_code = 10;
+    // The code that the application sent.
+    CodeAnswer code = 11;
+    // A new password, with 8 to 128 characters.
+    PasswordAnswer new_password = 12;
+  }
+}
+
+// The account that a person names.
+message IdentifierAnswer {
+  // The username or the email address. Required.
+  string identifier = 1;
+}
+
+// A password that a person entered.
+message PasswordAnswer {
+  // The username or the email address. Required for the first step of `sign-in`, unless `identifier` was sent before.
+  string identifier = 1;
+
+  // The password. Required.
+  string password = 2;
+}
+
+// A code that a person entered.
+message CodeAnswer {
+  // The code. Required.
+  string code = 1;
+}
+
+// The passkey that the browser used or created.
+message PasskeyAnswer {
+  // The credential that the browser returned, as JSON. Required.
+  string credential = 1;
+}
+
+// What an identity provider returned after the person signed in there. The backend passes these values to the login
+// page as parameters of its URL.
+message ProviderAnswer {
+  // The name of the identity provider. Required.
+  string provider = 1;
+  // The parameter `code`. Required.
+  string code = 2;
+  // The parameter `state`. Required.
+  string state = 3;
+}
+
+// The tokens of a session.
+message Tokens {
+  // The access token, which identifies the account in calls to the application.
+  string access_token = 1;
+  // The time at which the access token expires, which is 5 min after it was issued.
+  google.protobuf.Timestamp expire_time = 2;
+  // The refresh token, for `RefreshSession`.
+  string refresh_token = 3;
+
+  // The id of the session.
+  string session = 4;
+}
+
+// The request of `RefreshSession`.
+message RefreshSessionRequest {
+  // The refresh token. Required.
+  string refresh_token = 1;
+}
+
+// The request of `SignOut`.
+message SignOutRequest {
+  // The access token. Required.
+  string access_token = 1;
+}
+
+// The request of `IssueTransactionToken`.
+message IssueTransactionTokenRequest {
+  // The access token of the request that the application received. Required.
+  string access_token = 1;
+  // Details about the request, which become claims of the token.
+  TransactionContext context = 2;
+}
+
+// Details about a request, which services can read from its Transaction Token.
+message TransactionContext {
+  // The id of the transaction, for example from a trace. When it is empty, the backend generates one.
+  string transaction = 1;
+
+  // The purpose of the request, such as its path.
+  string scope = 2;
+
+  // The IP address of the browser.
+  string address = 3;
+
+  // The header `User-Agent` of the browser.
+  string user_agent = 4;
+
+  // Other claims of the application, such as a display name.
+  google.protobuf.Struct claims = 5;
+}
+
+// The request of `RenewTransactionToken`.
+message RenewTransactionTokenRequest {
+  // The Transaction Token. Required.
+  string token = 1;
+}
+
+// The request of `IssueServiceToken`.
+message IssueServiceTokenRequest {
+}
+
+// A signed JSON Web Token (JWT) that identifies an account or a service for one transaction. A service verifies it with
+// the public keys at `<ISSUER>/oauth2/jwks`.
+message TransactionToken {
+  // The token.
+  string token = 1;
+  // The time at which the token expires, which is 5 min after it was issued.
+  google.protobuf.Timestamp expire_time = 2;
+}

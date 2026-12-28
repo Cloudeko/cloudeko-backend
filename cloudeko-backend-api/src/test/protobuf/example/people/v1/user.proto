@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package example.people.v1;
+
+import "cloudeko/backend/v1/options.proto";
+import "cloudeko/schema/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "PeopleProto";
+option java_package = "dev.cloudeko.backend.examples.v1";
+
+// A person who signs in.
+message User {
+  option (cloudeko.schema.v1.table) = {};
+  option (cloudeko.backend.v1.collection) = {
+    type: COLLECTION_TYPE_ACCOUNT
+    rule: {actions: [LIST, VIEW] permission: "users.get"}
+    rule: {actions: CREATE permission: "users.create"}
+    rule: {actions: [UPDATE, MANAGE] permission: "users.update"}
+    rule: {actions: DELETE permission: "users.delete"}
+    triggers: "welcome"
+  };
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 63}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 50}}];
+  string username = 3 [(cloudeko.schema.v1.column) = {text: {length: 100}}];
+  string email = 4 [(cloudeko.schema.v1.column) = {text: {length: 200}}];
+  string display_name = 5 [(cloudeko.schema.v1.column) = {text: {length: 200}}];
+  bool disabled = 6 [(cloudeko.schema.v1.column) = {}];
+
+  // A number that a colleague can call during a shift.
+  string phone = 7 [(cloudeko.schema.v1.column) = {text: {length: 30}}];
+  google.protobuf.Timestamp create_time = 8 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+}

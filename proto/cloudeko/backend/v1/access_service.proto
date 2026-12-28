@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "cloudeko/backend/v1/resources.proto";
+import "google/protobuf/empty.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AccessServiceProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Manages the roles, and the bindings that grant them to accounts.
+//
+// Roles and bindings are not records. They have no etag, no triggers, and cannot be part of a batch of writes.
+//
+// Every call sends a token, as described in `RecordService`. A service can make every call. An account needs the
+// permission that the call names, and the call fails with `PERMISSION_DENIED` without it.
+service AccessService {
+  // Creates a role, or replaces the permissions of a role that exists. An account needs the permission `roles.update`
+  // on the installation. It can only add permissions that it has there itself.
+  //
+  // Fails with `INVALID_ARGUMENT` when no collection has one of the added permissions.
+  rpc SetRole(SetRoleRequest) returns (google.protobuf.Empty);
+
+  // Returns a role. An account needs the permission `roles.get` on the installation. Fails with `NOT_FOUND` when the
+  // role does not exist.
+  rpc GetRole(GetRoleRequest) returns (Role);
+
+  // Lists all roles in the order of their ids. An account needs the permission `roles.get` on the installation.
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+
+  // Deletes a role. An account needs the permission `roles.delete` on the installation. Fails with `NOT_FOUND` when the
+  // role does not exist, and with `FAILED_PRECONDITION` when an account still has it.
+  rpc DeleteRole(DeleteRoleRequest) returns (google.protobuf.Empty);
+
+  // Grants a role to an account. When the account already has the role on this record, the call has no effect. An
+  // account needs the permission `bindings.create` on the record, and every permission of the role.
+  //
+  // Fails with `INVALID_ARGUMENT` when roles cannot be granted on the records of the collection, and with
+  // `FAILED_PRECONDITION` when the role, the account, or the record does not exist.
+  rpc CreateBinding(CreateBindingRequest) returns (google.protobuf.Empty);
+
+  // Lists the bindings of a record, of a role, or of an account. An account needs the permission `bindings.get`. For
+  // the bindings of a record, it needs it on this record, and otherwise on the installation.
+  rpc ListBindings(ListBindingsRequest) returns (ListBindingsResponse);
+
+  // Deletes a binding, so that the account no longer has the role on this record. An account needs the permission
+  // `bindings.delete` on the record. Fails with `NOT_FOUND` when the binding does not exist.
+  rpc DeleteBinding(DeleteBindingRequest) returns (google.protobuf.Empty);
+}
+
+message SetRoleRequest {
+  // The role with all of its permissions. A role can have at most 500.
+  Role role = 1;
+}
+
+message GetRoleRequest {
+  // The id of the role.
+  string id = 1;
+}
+
+message ListRolesRequest {}
+
+message ListRolesResponse {
+  // The roles.
+  repeated Role roles = 1;
+}
+
+message DeleteRoleRequest {
+  // The id of the role.
+  string id = 1;
+}
+
+message CreateBindingRequest {
+  // The binding. The backend ignores its `create_time`.
+  Binding binding = 1;
+}
+
+message ListBindingsRequest {
+  // What the bindings belong to. Required.
+  oneof parent {
+    // The bindings on one record, or on the installation.
+    Resource resource = 1;
+
+    // The bindings of the role with this id.
+    string role = 2;
+
+    // The bindings of the account with this id.
+    string account = 3;
+  }
+
+  // A record on which roles can be granted. When both fields are empty, it is the installation.
+  message Resource {
+    // The name of the collection, such as `projects`.
+    string type = 1;
+
+    // The id of the record.
+    string id = 2;
+  }
+}
+
+message ListBindingsResponse {
+  // The bindings.
+  repeated Binding bindings = 1;
+}
+
+message DeleteBindingRequest {
+  // The binding. Its role, account, and record identify it.
+  Binding binding = 1;
+}

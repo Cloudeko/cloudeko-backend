@@ -1,0 +1,389 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "RecordServiceProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Reads and writes the records of every collection. The client applications are records too, in a collection that the
+// backend itself has. Roles and bindings are not records. `AccessService` has the calls for them.
+//
+// A record is sent as an `Any`. For a collection that was defined from a message, the `Any` contains this message. For
+// a collection that was defined from fields, it contains a `JsonRecord`.
+//
+// Every call except `GetStatus` and `Connect` sends `authorization: Bearer <TOKEN>`. The token decides who makes the
+// call:
+//
+// - With the token of a connection, the service makes the call. It can read and write every record.
+// - With an access token, the account of the session makes the call. The rules of the collections apply.
+// - With a Transaction Token, the account of the transaction makes the call. The rules of the collections apply.
+//
+// Without a valid token, a call fails with `UNAUTHENTICATED`.
+service RecordService {
+  // Returns the version of the backend. This call needs no token, so it can check whether the backend is running.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+
+  // Connects a service and returns the token of the connection.
+  rpc Connect(ConnectRequest) returns (Connection);
+
+  // Ends the connection. Its watches and triggers end too.
+  rpc Disconnect(DisconnectRequest) returns (google.protobuf.Empty);
+
+  // Returns the account that the token identifies.
+  rpc GetSubject(GetSubjectRequest) returns (Subject);
+
+  // Returns which permissions the account has on a record or on the whole installation. For a service, these are all of
+  // them. Fails with `INVALID_ARGUMENT` when no collection declares one of the permissions, and with `NOT_FOUND` when
+  // the record does not exist.
+  rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);
+
+  // Returns one record. Fails with `NOT_FOUND` when the record does not exist or does not match the filter of a rule
+  // for the action `VIEW`, and with `PERMISSION_DENIED` when the account does not have the permission that the rules
+  // require.
+  rpc GetRecord(GetRecordRequest) returns (GetRecordResponse);
+
+  // Lists the records that match a query, one page at a time. An account gets only the records that a rule
+  // for the action `LIST` allows.
+  rpc ListRecords(ListRecordsRequest) returns (ListRecordsResponse);
+
+  // Counts the records that match a query. For an account, only the records that a rule for the action `LIST`
+  // allows count.
+  rpc CountRecords(CountRecordsRequest) returns (CountRecordsResponse);
+
+  // Makes several writes in one transaction. When one of them fails, none of them is saved. It fails in these cases:
+  //
+  // - `NOT_FOUND` when an update names a record that does not exist.
+  // - `ALREADY_EXISTS` when another record has the same id or the same values in a unique index.
+  // - `ABORTED` when the `etag` of a record is not the current one, because someone else has changed the record, or
+  //   when the database stopped the transaction because of another one.
+  // - `FAILED_PRECONDITION` when a `require` finds no record, or when a relation refers to a record that does not
+  //   exist.
+  // - `PERMISSION_DENIED` when the account is not allowed to make one of the writes.
+  // - `INVALID_ARGUMENT` when a value does not fit its field.
+  // - `RESOURCE_EXHAUSTED` when a query updates or deletes more than 10,000 records.
+  rpc WriteRecords(WriteRecordsRequest) returns (WriteRecordsResponse);
+
+  // Sends every record that matches a query, followed by each change to them, until the call ends. Fails with
+  // `RESOURCE_EXHAUSTED` when more than 10,000 records match, and with `UNAUTHENTICATED` when the session of the
+  // account ends.
+  rpc WatchRecords(WatchRecordsRequest) returns (stream WatchRecordsResponse);
+}
+
+// The request of `GetStatus`.
+message GetStatusRequest {
+}
+
+// The response of `GetStatus`.
+message GetStatusResponse {
+  // The version of the backend.
+  string version = 1;
+}
+
+// The request of `Connect`.
+message ConnectRequest {
+  // The name of the service, such as `alarm`. It has at most 40 characters, which are lower-case letters, digits, and
+  // single hyphens, and starts with a letter. Required.
+  string service = 1;
+
+  // The time after which the connection ends when no call uses it, from 10 s to 24 h. When it is not set, the time is
+  // 15 min.
+  google.protobuf.Duration idle_timeout = 2;
+}
+
+// The response of `Connect`.
+message Connection {
+  // The token that identifies the service in every other call.
+  string token = 1;
+  // The time at which the connection ends if no call uses it before.
+  google.protobuf.Timestamp expire_time = 2;
+}
+
+// The request of `Disconnect`.
+message DisconnectRequest {
+}
+
+// The request of `GetSubject`.
+message GetSubjectRequest {
+}
+
+// The account that makes a call. Every field is empty when a service makes the call.
+message Subject {
+  // The id of the account.
+  string account = 1;
+
+  // The id of the session.
+  string session = 2;
+
+  // The id of the transaction. Empty when the call was made without a Transaction Token.
+  string transaction = 3;
+
+  // The time at which the person signed in.
+  google.protobuf.Timestamp authentication_time = 4;
+
+  // The claims that the application passed to `IssueTransactionToken`.
+  google.protobuf.Struct claims = 5;
+}
+
+// The request of `CheckPermissions`.
+message CheckPermissionsRequest {
+  // The name of the collection. Empty to check the whole installation.
+  string collection = 1;
+
+  // The id of the record. Empty to check the whole installation.
+  string id = 2;
+
+  // The permissions to check, such as `alarms.export`. Empty to check every permission.
+  repeated string permissions = 3;
+}
+
+// The response of `CheckPermissions`.
+message CheckPermissionsResponse {
+  // The checked permissions that the account has.
+  repeated string permissions = 1;
+}
+
+// The request of `GetRecord`.
+message GetRecordRequest {
+  // The name of the collection, such as `alarms` or `example.plant.v1.Alarm`. Required.
+  string collection = 1;
+
+  // The id of the record. Required.
+  string id = 2;
+}
+
+// The response of `GetRecord`.
+message GetRecordResponse {
+  // The record.
+  google.protobuf.Any record = 1;
+}
+
+// A record of a collection that was defined from fields.
+message JsonRecord {
+  // The name of the collection, such as `alarms`. Required.
+  string collection = 1;
+
+  // The fields as a JSON object. The backend omits a field without a value. A request can omit it or set it to `null`.
+  string json = 2;
+}
+
+// Selects the records of one collection that match a filter.
+message Query {
+  // The name of the collection. Required.
+  string collection = 1;
+
+  // The filter, in the language of AIP-160. Empty to select every record.
+  string filter = 2;
+}
+
+// The request of `ListRecords`.
+message ListRecordsRequest {
+  // The records to list. Required.
+  Query query = 1;
+
+  // The names of the fields to sort by, separated by commas. Each one can be followed by `desc`, as in `priority desc,
+  // create_time`. Empty to sort by the id.
+  string order_by = 2;
+
+  // The maximum number of records on the page, from 1 to 1000. Required.
+  int32 page_size = 3;
+
+  // The `next_page_token` of the previous page. Empty for the first page.
+  string page_token = 4;
+}
+
+// The response of `ListRecords`.
+message ListRecordsResponse {
+  // The records of the page.
+  repeated google.protobuf.Any records = 1;
+
+  // The token of the next page. Empty on the last page.
+  string next_page_token = 2;
+}
+
+// The request of `CountRecords`.
+message CountRecordsRequest {
+  // The records to count. Required.
+  Query query = 1;
+}
+
+// The response of `CountRecords`.
+message CountRecordsResponse {
+  // The number of records.
+  int64 count = 1;
+}
+
+// The request of `WriteRecords`.
+message WriteRecordsRequest {
+  // The writes, in the order in which the backend makes them. At most 1000.
+  repeated Write writes = 1;
+}
+
+// One write, or a condition for the writes of the same request.
+message Write {
+  // What to do. Exactly one is required.
+  oneof operation {
+    // A condition: the query must find at least one record. No one else can change the records that it finds until the
+    // request ends.
+    Query require = 1;
+
+    // Creates a record.
+    CreateRecord create = 2;
+    // Updates a record.
+    UpdateRecord update = 3;
+    // Updates a record when it exists, and creates it otherwise.
+    UpsertRecord upsert = 4;
+    // Deletes a record.
+    DeleteRecord delete = 5;
+    // Updates every record that a query finds.
+    UpdateRecords update_records = 6;
+    // Deletes every record that a query finds.
+    DeleteRecords delete_records = 7;
+  }
+}
+
+// Creates a record.
+message CreateRecord {
+  // The new record. When it has no id, the backend generates one. Required.
+  google.protobuf.Any record = 1;
+
+  // Whether to keep an existing record that has the same id or the same values in a unique index. Without this, the
+  // write fails with `ALREADY_EXISTS`.
+  bool if_absent = 2;
+
+  // The fields that the backend computes. They replace the values in the record.
+  repeated FieldTransform transforms = 3;
+
+  // The first password of an account, with 8 to 128 characters. Empty for an account that signs in without a password,
+  // and for every record that is not an account.
+  string password = 4;
+}
+
+// Updates a record.
+message UpdateRecord {
+  // The record with its new values. Its id selects the record to update. When it has an `etag`, this must be the
+  // current one. Required.
+  google.protobuf.Any record = 1;
+
+  // The names of the fields to write, or `*` to write all of them.
+  google.protobuf.FieldMask fields = 2;
+
+  // The fields that the backend computes.
+  repeated FieldTransform transforms = 3;
+}
+
+// A field that the backend computes when it writes the record.
+message FieldTransform {
+  // The name of the field. A write can compute each field only once. Required.
+  string field = 1;
+
+  // How to compute the value. Exactly one is required.
+  oneof transform {
+    // Sets the field to the id of the account that makes the call. Fails with `FAILED_PRECONDITION` when a service
+    // makes the call.
+    google.protobuf.Empty subject = 2;
+
+    // Sets the field to the current time plus this duration, which can be zero or negative.
+    google.protobuf.Duration now_plus = 3;
+
+    // Adds this whole number to a number field. It can be negative. Only an update supports this.
+    int64 increment = 4;
+
+    // Adds this number to a floating-point field. It can be negative. Only an update supports this.
+    double increment_double = 5;
+  }
+}
+
+// Updates a record when it exists, and creates it otherwise. An account needs the permission to do both.
+message UpsertRecord {
+  // The record. Required.
+  google.protobuf.Any record = 1;
+
+  // The names of the fields that identify the existing record. They must have a unique index. Empty to identify it by
+  // its id.
+  repeated string unique_fields = 2;
+
+  // The fields that the backend computes. They replace the values in the record.
+  repeated FieldTransform transforms = 3;
+}
+
+// Deletes a record. It has no effect when the record does not exist.
+message DeleteRecord {
+  // The name of the collection. Required.
+  string collection = 1;
+  // The id of the record. Required.
+  string id = 2;
+
+  // The `etag` that the record must have. Empty to delete the record even when someone else has changed it.
+  string etag = 3;
+}
+
+// Updates every record that a query finds, at most 10,000.
+message UpdateRecords {
+  // The records to update. Required.
+  Query query = 1;
+
+  // A record with the new values.
+  google.protobuf.Any values = 2;
+
+  // The names of the fields to write.
+  google.protobuf.FieldMask fields = 3;
+
+  // The fields that the backend computes.
+  repeated FieldTransform transforms = 4;
+}
+
+// Deletes every record that a query finds, at most 10,000.
+message DeleteRecords {
+  // The records to delete. Required.
+  Query query = 1;
+
+  // Whether the response contains the deleted records.
+  bool return_records = 2;
+}
+
+// The response of `WriteRecords`.
+message WriteRecordsResponse {
+  // One response for each write, in the same order.
+  repeated WriteResponse responses = 1;
+}
+
+// What one write has changed.
+message WriteResponse {
+  // The number of records that were created, updated, or deleted.
+  int64 count = 1;
+
+  // The records as they were stored, or as they were before they were deleted. Empty when a query updated them.
+  repeated google.protobuf.Any records = 2;
+}
+
+// The request of `WatchRecords`.
+message WatchRecordsRequest {
+  // The records to watch. Required.
+  Query query = 1;
+}
+
+// One change to the records that match the query.
+message WatchRecordsResponse {
+  // The change.
+  oneof change {
+    // A record that matches the query, either since the start of the call or after a write.
+    google.protobuf.Any added = 1;
+
+    // A record that has new values and still matches the query.
+    google.protobuf.Any changed = 2;
+
+    // The id of a record that was deleted, does not match the query anymore, or can no longer be read by the account.
+    string removed_id = 3;
+
+    // Sent once, after all records that match at the start.
+    google.protobuf.Empty ready = 4;
+  }
+}

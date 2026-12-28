@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package cloudeko.backend.storage.v1;
+
+import "cloudeko/schema/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "SignInProto";
+option java_package = "dev.cloudeko.backend.storage.v1";
+
+// The details of a session that Cloudeko IAM does not store, in the table `backend_session`.
+message SessionEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_session"};
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string account = 2 [(cloudeko.schema.v1.column) = {
+    index: true
+    text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}
+  }];
+  google.protobuf.Timestamp sign_in_time = 3;
+  google.protobuf.Timestamp expire_time = 4 [(cloudeko.schema.v1.column) = {index: true}];
+
+  // The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application.
+  optional bytes cookie_hash = 5 [(cloudeko.schema.v1.column) = {index: true bytes: {length: 32}}];
+}
+
+// A sign-in that is in progress, or a change to how an account signs in, in the table `backend_flow`.
+message FlowEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_flow"};
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 43 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string definition = 2 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The exchange in Cloudeko IAM for the current step, and its revision. Empty until the person has entered a username
+  // or an email address.
+  string exchange = 3 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  int64 exchange_revision = 4;
+
+  // The exchange in Cloudeko IAM for a sign-in at an identity provider. The person can use either this one or
+  // `exchange`.
+  string provider_exchange = 5 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The SHA-256 hash of the parameter `state`, which the identity provider returns to the callback.
+  optional bytes provider_state_hash = 6 [(cloudeko.schema.v1.column) = {bytes: {length: 32}}];
+
+  // The id of the account that started the flow, or of the account that signs in.
+  string account = 7 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The revision, which increases with every step. A request with an older revision fails.
+  int64 revision = 8;
+
+  // The number of wrong attempts.
+  int32 failure_count = 9;
+  string status = 10 [(cloudeko.schema.v1.column) = {text: {length: 30 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The challenges of the step, as an `AuthenticationFlow` that is encrypted with the root key. They can contain the
+  // secret of a new authenticator app.
+  bytes encrypted_challenges = 11;
+  google.protobuf.Timestamp expire_time = 12 [(cloudeko.schema.v1.column) = {index: true}];
+
+  // The request of a client application. Empty when the sign-in is not for a client application.
+  string client = 13 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string redirect_url = 14;
+  string scope = 15;
+  string state = 16;
+  string nonce = 17;
+  string code_challenge = 18 [(cloudeko.schema.v1.column) = {text: {length: 43 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The SHA-256 hashes of the cookie of the browser that started the flow, and of the code that the browser gets when
+  // the flow is complete.
+  optional bytes cookie_hash = 19 [(cloudeko.schema.v1.column) = {bytes: {length: 32}}];
+  optional bytes completion_code_hash = 20 [(cloudeko.schema.v1.column) = {bytes: {length: 32}}];
+
+  // The id of the session that the completed flow created.
+  string session = 21 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+}
+
+// A code that a client application can exchange for tokens once, in the table `backend_authorization_code`.
+message AuthorizationCodeEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_authorization_code"};
+
+  // The SHA-256 hash of the code.
+  bytes code_hash = 1 [(cloudeko.schema.v1.column) = {primary_key: true bytes: {length: 32}}];
+  string client = 2 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string account = 3 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string session = 4 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string redirect_url = 5;
+  string scope = 6;
+  string nonce = 7;
+  string code_challenge = 8 [(cloudeko.schema.v1.column) = {text: {length: 43 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  // The time at which the code expires, or after its use, the time at which the access token expires.
+  google.protobuf.Timestamp expire_time = 9 [(cloudeko.schema.v1.column) = {index: true}];
+
+  // Whether the code was used. The access token of the code is valid while this entity exists.
+  bool redeemed = 10;
+}

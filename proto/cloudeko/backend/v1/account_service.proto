@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "cloudeko/backend/v1/authentication_service.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AccountServiceProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Manages the passwords, sessions, and factors of accounts, and the secrets of client applications.
+//
+// The accounts themselves are records, so `RecordService` creates, changes, and deletes them. This service has the
+// operations that are not a write to a record.
+//
+// Every call sends a token, as described in `RecordService`. A service can manage every account. An account can manage
+// the accounts for which a rule of their collection allows it the action `MANAGE`. The calls about an account fail with
+// `NOT_FOUND` when the account does not exist, and with `PERMISSION_DENIED` when the token does not allow the call.
+service AccountService {
+  // Sets the password of an account and ends all of its sessions. The new password does not expire. Fails with
+  // `INVALID_ARGUMENT` when the password is too short or too long.
+  rpc SetPassword(SetPasswordRequest) returns (google.protobuf.Empty);
+
+  // Makes the password of an account expire now, and ends all sessions of the account. The person then chooses a new
+  // password at the next sign-in. Fails with `FAILED_PRECONDITION` when the account has no password.
+  rpc RequireNewPassword(RequireNewPasswordRequest) returns (google.protobuf.Empty);
+
+  // Lists the sessions of an account that have not ended.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+
+  // Ends one session of an account. Fails with `NOT_FOUND` when the account has no such session.
+  rpc EndSession(EndSessionRequest) returns (google.protobuf.Empty);
+
+  // Ends all sessions of an account.
+  rpc EndSessions(EndSessionsRequest) returns (google.protobuf.Empty);
+
+  // Lists the factors of an account, which are the ways in which the person can prove who they are.
+  rpc ListFactors(ListFactorsRequest) returns (ListFactorsResponse);
+
+  // Deletes a factor, for example the authenticator app on a lost phone. Fails with `NOT_FOUND` when the account has no
+  // such factor, and with `FAILED_PRECONDITION` when it is the last one that the person can sign in with.
+  rpc DeleteFactor(DeleteFactorRequest) returns (google.protobuf.Empty);
+
+  // Creates a new secret for a client application, which replaces the previous one. An account needs the permission
+  // `clients.update`. Fails with `NOT_FOUND` when the client application does not exist, and with `FAILED_PRECONDITION`
+  // when it is public and therefore has no secret.
+  rpc RenewClientSecret(RenewClientSecretRequest) returns (RenewClientSecretResponse);
+}
+
+// The request of `SetPassword`.
+message SetPasswordRequest {
+  // The id of the account. Required.
+  string account = 1;
+  // The new password, with 8 to 128 characters. Required.
+  string password = 2;
+}
+
+// The request of `RequireNewPassword`.
+message RequireNewPasswordRequest {
+  // The id of the account. Required.
+  string account = 1;
+}
+
+// The request of `ListSessions`.
+message ListSessionsRequest {
+  // The id of the account. Required.
+  string account = 1;
+}
+
+// The response of `ListSessions`.
+message ListSessionsResponse {
+  // The sessions that have not ended.
+  repeated Session sessions = 1;
+}
+
+// The time between a sign-in and a sign-out of an account, on one device.
+message Session {
+  // The id of the session.
+  string id = 1;
+  // The id of the account.
+  string account = 2;
+  // The time of the sign-in.
+  google.protobuf.Timestamp create_time = 3;
+  // The time at which the session ends if its tokens are not refreshed before.
+  google.protobuf.Timestamp expire_time = 4;
+}
+
+// The request of `EndSession`.
+message EndSessionRequest {
+  // The id of the account. Required.
+  string account = 1;
+  // The id of the session. Required.
+  string session = 2;
+}
+
+// The request of `EndSessions`.
+message EndSessionsRequest {
+  // The id of the account. Required.
+  string account = 1;
+}
+
+// The request of `ListFactors`.
+message ListFactorsRequest {
+  // The id of the account. Required.
+  string account = 1;
+}
+
+// The response of `ListFactors`.
+message ListFactorsResponse {
+  // The factors of the account.
+  repeated Factor factors = 1;
+}
+
+// One way in which a person can prove who they are, such as a password or a passkey.
+message Factor {
+  // The id of the factor.
+  string id = 1;
+  // The id of the account.
+  string account = 2;
+  // The kind of factor.
+  Method method = 3;
+
+  // The name of the identity provider, such as `google`. Empty unless the method is `METHOD_PROVIDER`.
+  string provider = 4;
+}
+
+// The request of `DeleteFactor`.
+message DeleteFactorRequest {
+  // The id of the account. Required.
+  string account = 1;
+  // The id of the factor. Required.
+  string factor = 2;
+}
+
+// The request of `RenewClientSecret`.
+message RenewClientSecretRequest {
+  // The id of the client application. Required.
+  string client = 1;
+}
+
+// The response of `RenewClientSecret`.
+message RenewClientSecretResponse {
+  // The new secret. The backend stores only its hash, so it cannot return the secret again.
+  string secret = 1;
+}

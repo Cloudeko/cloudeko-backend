@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package example.plant.v1;
+
+import "cloudeko/backend/v1/options.proto";
+import "cloudeko/schema/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "PlantProto";
+option java_package = "dev.cloudeko.backend.examples.v1";
+
+// A project of the plant, which people get roles on.
+message Project {
+  option (cloudeko.schema.v1.table) = {};
+  option (cloudeko.backend.v1.collection) = {
+    rule: {actions: [LIST, VIEW] permission: "projects.get" field: "id"}
+    rule: {actions: CREATE permission: "projects.create" field: "id"}
+    rule: {actions: UPDATE permission: "projects.update" field: "id"}
+  };
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    ACTIVE = 1;
+    ARCHIVED = 2;
+  }
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 50}}];
+  string display_name = 3 [(cloudeko.schema.v1.column) = {text: {length: 200}}];
+  State state = 4 [(cloudeko.schema.v1.column) = {text: {length: 20 default_value: "ACTIVE"}}];
+}
+
+// An alarm of a project. A signal has one alarm at a time.
+message Alarm {
+  option (cloudeko.schema.v1.table) = {
+    index: {fields: ["project_id", "signal"] unique: true}
+    trigger: {
+      name: "keep_cleared"
+      on: [EVENT_UPDATE]
+      actions: {assert: {expression: "old.state != 'CLEARED'" message: "A cleared alarm does not change."}}
+    }
+  };
+  option (cloudeko.backend.v1.collection) = {
+    rule: {actions: [LIST, VIEW] permission: "alarms.get" field: "project_id"}
+    rule: {actions: UPDATE permission: "alarms.update" field: "project_id"}
+    permissions: "alarms.export"
+    triggers: "publish"
+  };
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    ACTIVE = 1;
+    ACKNOWLEDGED = 2;
+    CLEARED = 3;
+  }
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 50}}];
+  string project_id = 3 [(cloudeko.schema.v1.column) = {
+    text: {length: 100}
+    foreign_key: {message: "example.plant.v1.Project" on_delete: ACTION_CASCADE}
+  }];
+  string signal = 4 [(cloudeko.schema.v1.column) = {text: {length: 200}}];
+  State state = 5 [(cloudeko.schema.v1.column) = {text: {length: 20 default_value: "ACTIVE"}}];
+  string acknowledged_by = 6 [(cloudeko.schema.v1.column) = {text: {length: 100}}];
+  google.protobuf.Timestamp acknowledge_time = 7;
+  int32 occurrence_count = 8 [(cloudeko.schema.v1.column) = {check: "occurrence_count >= 0"}];
+  google.protobuf.Timestamp create_time = 9 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+  google.protobuf.Timestamp update_time = 10 [(cloudeko.schema.v1.column) = {
+    timestamp: {default_now: true}
+    rewrite: "now()"
+  }];
+}
+
+// A step in the life of an alarm, which is kept for a time.
+message AlarmTransition {
+  option (cloudeko.schema.v1.table) = {};
+  option (cloudeko.backend.v1.collection) = {
+    rule: {
+      actions: [LIST, VIEW]
+      permission: "alarms.get"
+      field: "project_id"
+      collection: "example.plant.v1.Project"
+    }
+    rule: {
+      actions: CREATE
+      permission: "alarms.update"
+      field: "project_id"
+      collection: "example.plant.v1.Project"
+    }
+    expire_field: "expire_time"
+  };
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 50}}];
+  string project_id = 3 [(cloudeko.schema.v1.column) = {text: {length: 100}}];
+  string alarm = 4 [(cloudeko.schema.v1.column) = {text: {length: 100}}];
+  Alarm.State state = 5;
+  google.protobuf.Timestamp create_time = 6 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+  google.protobuf.Timestamp expire_time = 7 [(cloudeko.schema.v1.column) = {index: true}];
+}
+
+// A secret of a project. An archived project takes no new ones.
+message Secret {
+  option (cloudeko.schema.v1.table) = {
+    trigger: {
+      name: "need_active_project"
+      on: [EVENT_INSERT]
+      actions: {assert: {expression: "project.state == 'ACTIVE'" message: "The project is archived."}}
+    }
+  };
+  option (cloudeko.backend.v1.collection) = {
+    rule: {actions: [LIST, VIEW] permission: "secrets.get" field: "project_id"}
+    rule: {actions: CREATE permission: "secrets.create" field: "project_id"}
+    rule: {actions: DELETE permission: "secrets.delete" field: "project_id"}
+  };
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 50}}];
+  string project_id = 3 [(cloudeko.schema.v1.column) = {
+    text: {length: 100}
+    foreign_key: {message: "example.plant.v1.Project" on_delete: ACTION_CASCADE}
+  }];
+  bytes ciphertext = 4;
+  string created_by = 5 [(cloudeko.schema.v1.column) = {text: {length: 100}}];
+}

@@ -1,0 +1,190 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "cloudeko/backend/v1/options.proto";
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/empty.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "CollectionServiceProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Creates, changes, and deletes collections while the backend runs.
+//
+// A collection belongs to the service that saved it. Every service can read its definition, but only its own service
+// can change or delete it.
+//
+// Only a service can use these calls, so each one sends the token of a connection. With the token of an account, a call
+// fails with `PERMISSION_DENIED`.
+service CollectionService {
+  // Creates collections, or changes the existing ones with the same names, together with their tables. A collection
+  // that has not changed stays as it is, so a service can save its collections at every start. When a definition no
+  // longer has a field, the field is deleted with all of its values. The call changes nothing when it fails:
+  //
+  // - `INVALID_ARGUMENT` when a definition is not valid, for example because a rule names a field that does not exist.
+  // - `FAILED_PRECONDITION` when a collection belongs to another service, when existing records do not fit the new
+  //   definition, or when a field would change to another type, for example from a text to a number.
+  rpc SaveCollections(SaveCollectionsRequest) returns (google.protobuf.Empty);
+
+  // Returns one collection. Fails with `NOT_FOUND` when it does not exist.
+  rpc GetCollection(GetCollectionRequest) returns (Collection);
+
+  // Lists the collections of every service, sorted by name.
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+
+  // Deletes a collection with all of its records. Fails with `NOT_FOUND` when the service has no collection with this
+  // name, and with `FAILED_PRECONDITION` when another collection refers to it.
+  rpc DeleteCollection(DeleteCollectionRequest) returns (google.protobuf.Empty);
+}
+
+// The request of `SaveCollections`.
+message SaveCollectionsRequest {
+  // The collections to create or change. They can refer to each other. Other collections of the service do not change.
+  repeated Collection collections = 1;
+}
+
+// The request of `GetCollection`.
+message GetCollectionRequest {
+  // The name of the collection. Required.
+  string name = 1;
+}
+
+// The request of `ListCollections`.
+message ListCollectionsRequest {
+}
+
+// The response of `ListCollections`.
+message ListCollectionsResponse {
+  // The collections.
+  repeated Collection collections = 1;
+}
+
+// The request of `DeleteCollection`.
+message DeleteCollectionRequest {
+  // The name of the collection. Required.
+  string name = 1;
+}
+
+// The definition of a collection, which is a set of records with the same fields. It is made either from a list of
+// fields, or from a message of a proto file.
+message Collection {
+  // The name, which is unique in the installation. A collection with fields has a name such as `alarms`. It has at most
+  // 63 characters, which are lower-case letters, digits, and underscores, and starts with a letter. A collection from a
+  // message has the full name of the message, such as `example.plant.v1.Alarm`. Required.
+  string name = 1;
+
+  // How the records are defined. Exactly one is required.
+  oneof definition {
+    // The fields. The records are JSON objects.
+    CollectionFields fields = 2;
+
+    // The proto file of the message and every file that it imports. The records are messages, and the options of the
+    // message define its rules and its table.
+    google.protobuf.FileDescriptorSet descriptors = 3;
+  }
+}
+
+// The fields, indexes, and options of a collection whose records are JSON objects.
+//
+// Every record also has the string fields `id` and `etag`, which must not be listed here. A collection of accounts also
+// has `username`, `email`, and `disabled`.
+message CollectionFields {
+  // The fields.
+  repeated Field fields = 1;
+
+  // The indexes.
+  repeated Index indexes = 2;
+
+  // The rules and the other options.
+  CollectionOptions options = 3;
+}
+
+// One field of the records.
+message Field {
+  // The name. It has at most 63 characters, which are lower-case letters, digits, and underscores, and starts with a
+  // letter. A field cannot be renamed: a field with another name is a new field. Required.
+  string name = 1;
+
+  // Whether every record must have a value for this field. An empty string does not count as a value.
+  bool required = 2;
+
+  // The type of the values. Exactly one is required.
+  oneof type {
+    // A string.
+    TextType text = 3;
+    // A number.
+    NumberType number = 4;
+    // `true` or `false`.
+    BooleanType boolean = 5;
+    // A time.
+    TimeType time = 6;
+    // One of several strings.
+    SelectType select = 7;
+    // The id of a record in another collection.
+    RelationType relation = 8;
+    // A JSON object or a JSON array.
+    JsonType json = 9;
+  }
+}
+
+// The type of a field with a string.
+message TextType {
+  // The maximum number of characters, or 0 for no limit. A field that is part of an index must have a limit.
+  int32 max_length = 1;
+}
+
+// The type of a field with a number.
+message NumberType {
+  // Whether only whole numbers are allowed.
+  bool integer = 1;
+
+  // The smallest allowed number. Not set when there is no minimum.
+  optional double min = 2;
+  // The largest allowed number. Not set when there is no maximum.
+  optional double max = 3;
+}
+
+// The type of a field with `true` or `false`.
+message BooleanType {
+}
+
+// The type of a field with a time. A record has it as a string in the format of RFC 3339, such as
+// `2026-12-25T10:15:30Z`.
+message TimeType {
+  // Whether the backend stores the current time when a record is created without a value for this field.
+  bool now_on_create = 1;
+
+  // Whether the backend stores the current time with every write to the record.
+  bool now_on_update = 2;
+}
+
+// The type of a field with one of several strings.
+message SelectType {
+  // The allowed strings, each with at most 100 characters and without quotes or backslashes. Required.
+  repeated string values = 1;
+}
+
+// The type of a field with the id of a record in another collection of the same service.
+message RelationType {
+  // The name of the other collection. Required.
+  string collection = 1;
+
+  // Whether to delete the record together with the one that it refers to. Without this, the backend clears the field.
+  // If the field is required, it cannot be cleared, and the other record cannot be deleted while this one exists.
+  bool cascade_delete = 2;
+}
+
+// The type of a field with a JSON object or a JSON array.
+message JsonType {
+}
+
+// An index over one or more fields, which makes it faster to filter and sort by them.
+message Index {
+  // The names of the fields, in the order of the index. Required.
+  repeated string fields = 1;
+
+  // Whether no two records can have the same values in all of these fields. Records without a value in one of them are
+  // not compared.
+  bool unique = 2;
+}

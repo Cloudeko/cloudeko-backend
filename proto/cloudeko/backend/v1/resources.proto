@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "cloudeko/backend/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "ResourcesProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// A set of permissions. An account gets the permissions of a role through a `Binding`.
+message Role {
+  // The id, such as `shift-supervisor`.
+  string id = 1;
+
+  // The permissions, such as `alarms.update`.
+  repeated string permissions = 2;
+}
+
+// Grants a role to an account, either on one record or on the whole installation. A role on a record also applies to
+// everything that belongs to this record. The role, the account, and the record together identify a binding.
+message Binding {
+  // The id of the role. Required.
+  string role = 1;
+
+  // The id of the account. Required.
+  string account = 2;
+
+  // The name of the collection of the record, such as `projects`. Empty when the role applies to the whole
+  // installation.
+  string resource_type = 3;
+
+  // The id of the record. Empty when the role applies to the whole installation.
+  string resource_id = 4;
+
+  // The time at which the role was granted. The backend sets it.
+  google.protobuf.Timestamp create_time = 5;
+}
+
+// Another application, such as Grafana, that people can sign in to with their account of this installation. It uses
+// OpenID Connect. Client applications are records in a collection of the backend.
+message ClientApplication {
+  option (collection) = {
+    rule: {actions: [LIST, VIEW] permission: "clients.get"}
+    rule: {actions: CREATE permission: "clients.create"}
+    rule: {actions: UPDATE permission: "clients.update"}
+    rule: {actions: DELETE permission: "clients.delete"}
+  };
+
+  // The client ID, such as `grafana`.
+  string id = 1;
+
+  // The etag, which changes with each write.
+  string etag = 2;
+
+  // The name that the login page shows, such as `Grafana`.
+  string display_name = 3;
+
+  // The URLs to which a browser can return after a sign-in. The URL of a request must match one of them exactly. A URL
+  // must be absolute. It must not have a fragment, or a parameter with the name `code`, `response`, or `state`.
+  repeated string redirect_urls = 4;
+
+  // The scopes that the client application can request, such as `openid` and `profile`.
+  repeated string scopes = 5;
+
+  // Whether the client application cannot keep a secret, because it runs in a browser or on a phone. It then has none.
+  bool public = 6;
+
+  // The time at which the client application was created. The backend sets it.
+  google.protobuf.Timestamp create_time = 7;
+}

@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package cloudeko.backend.storage.v1;
+
+import "cloudeko/schema/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "ServiceProto";
+option java_package = "dev.cloudeko.backend.storage.v1";
+
+// One version of the collections of a service, in the table `backend_collection_version`. Each save that changes
+// something adds a version.
+message CollectionVersionEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_collection_version"};
+
+  string service = 1 [(cloudeko.schema.v1.column) = {
+    primary_key: true
+    text: {length: 40 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}
+  }];
+
+  // The number of the version. The first one is 1.
+  int32 version = 2 [(cloudeko.schema.v1.column) = {primary_key: true}];
+
+  // The collections, as a `ServiceDefinition`. Not set after the service has deleted its last collection.
+  optional bytes definition = 3;
+
+  // The tables of the collections, in the JSON format of Cloudeko Schema.
+  string tables = 4;
+
+  // The number of statements of the migration that have run, and the number of all its statements. The version is
+  // complete when both are equal. This is necessary for MariaDB, which commits every statement on its own. After a
+  // failure, the next save continues with the first statement that has not run.
+  int32 statement_count = 5;
+  int32 statement_total = 6;
+  google.protobuf.Timestamp create_time = 7 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+}
+
+// The collections of a service.
+message ServiceDefinition {
+  repeated CollectionDefinition collections = 1;
+}
+
+// The definition of one collection.
+message CollectionDefinition {
+  // The definition that the service saved, as a `cloudeko.backend.v1.Collection`.
+  bytes collection = 1;
+
+  // The number of each field in the messages that store the records. A field keeps its number, because the columns of
+  // the table are matched to the fields by these numbers.
+  map<string, int32> field_numbers = 2;
+
+  // The highest number that a field has ever had. A new field gets a higher one, so it never gets the number of a
+  // deleted field.
+  int32 last_field_number = 3;
+}
+
+// A write that a trigger has not processed yet, in the table `backend_event`.
+message EventEntity {
+  option (cloudeko.schema.v1.table) = {
+    name: "backend_event"
+    index: {fields: ["service", "collection", "trigger_name", "sequence"]}
+  };
+
+  // The position of the event. Later events have higher numbers.
+  int64 sequence = 1 [(cloudeko.schema.v1.column) = {primary_key: true integer: {identity: true}}];
+
+  // The id that the function of the trigger gets. It is the same each time the event is processed.
+  string id = 2 [(cloudeko.schema.v1.column) = {unique: true text: {length: 36 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string service = 3 [(cloudeko.schema.v1.column) = {text: {length: 40 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string collection = 4 [(cloudeko.schema.v1.column) = {text: {length: 200 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string trigger_name = 5 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string record_id = 6 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The record before the write. Not set when the record was created.
+  optional bytes before = 7;
+
+  // The record after the write. Not set when the record was deleted.
+  optional bytes after = 8;
+
+  // The id of the account that made the write. Empty when a service made it or when the record expired.
+  string account = 9 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string transaction_id = 10 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  google.protobuf.Timestamp create_time = 11 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+}

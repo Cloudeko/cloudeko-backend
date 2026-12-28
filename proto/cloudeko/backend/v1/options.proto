@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package cloudeko.backend.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "OptionsProto";
+option java_package = "dev.cloudeko.backend.api.v1";
+
+// Defines a collection whose records are messages of this type.
+extend google.protobuf.MessageOptions {
+  // Makes the message a collection. Each record is one message of this type.
+  CollectionOptions collection = 57210;
+}
+
+// The options of a collection: its rules, permissions, and triggers.
+message CollectionOptions {
+  // The type of the collection. It cannot be changed after the collection was created.
+  CollectionType type = 1;
+
+  // The rules, which allow accounts to use the records. An account can use an action on a record when at least one rule
+  // for this action allows it. Without a rule for an action, only services can use it. Rules do not apply to services.
+  repeated Rule rule = 2;
+
+  // The parent of each record, such as the folder that a project is in. A role that is granted on the parent also
+  // applies to the record. It cannot be changed after the collection was created.
+  ParentOptions parent = 3;
+
+  // Permissions that no rule uses, such as `alarms.export`. The application checks them with `CheckPermissions` before
+  // actions of its own.
+  repeated string permissions = 4;
+
+  // The names of the triggers, such as `notify`. The backend stores an event for every write to the collection, until a
+  // service processes it with `TriggerService`.
+  repeated string triggers = 5;
+
+  // The name of the time field with the time at which a record expires, such as `expire_time`. From that time on, no
+  // call finds the record, and the backend deletes it about a minute later. A record without a value in this field does
+  // not expire.
+  string expire_field = 6;
+}
+
+// A rule allows accounts to use one or more actions on the records of a collection.
+//
+// A rule has a permission, a filter, or both. With both, the account must have the permission, and the record must
+// match the filter. The following rule allows an account to update the active alarms of each project on which it has a
+// role with the permission `alarms.update`:
+//
+//     rule: {actions: UPDATE permission: "alarms.update" field: "project_id" filter: "state = ACTIVE"}
+message Rule {
+  // What an account can do with a record.
+  enum Action {
+    // Not valid.
+    ACTION_UNSPECIFIED = 0;
+
+    // Find the record with a list, a count, or a watch. An account gets only the records that a rule allows.
+    LIST = 1;
+
+    // Read the record by its id.
+    VIEW = 2;
+
+    // Create the record. The rule applies to the new record.
+    CREATE = 3;
+
+    // Change the record. The record must be allowed both before and after the change.
+    UPDATE = 4;
+
+    // Delete the record.
+    DELETE = 5;
+
+    // Manage the account, which includes its username, email address, password, factors, and sessions, and whether it
+    // is disabled. An account that can do this can take over the other account, so allow it only for administrators.
+    // Only a collection of accounts can have a rule with this action.
+    MANAGE = 6;
+  }
+
+  // The actions that the rule allows. Required.
+  repeated Action actions = 1;
+
+  // The permission that the account must have, such as `alarms.get`. An account has a permission when it has a role
+  // that contains it.
+  string permission = 2;
+
+  // The name of the field with the id of the record on which the account must have the permission. A role on a parent
+  // of this record, or on the whole installation, counts as well. Without a field, the account must have the permission
+  // on the whole installation.
+  //
+  // The field `id` means the record itself. An account cannot have a role on a record that does not exist yet. For the
+  // action `CREATE`, the account must therefore have the permission on the parent of the record, or on the whole
+  // installation when the record has no parent.
+  string field = 3;
+
+  // The name of the collection that `field` refers to. Required when `field` is not a relation.
+  string collection = 4;
+
+  // The condition that the record must match, in the filter language of AIP-160, such as `state = 'active'`. Strings
+  // are in single or double quotes. `{subject}` is the id of the account that makes the call, as in `owner =
+  // {subject}`.
+  string filter = 5;
+
+  // Whether the rule allows its actions for every account. A rule without a permission and without a filter must set
+  // this, and no other rule can.
+  bool every_account = 6;
+}
+
+// The type of a collection.
+enum CollectionType {
+  // Records of any kind.
+  COLLECTION_TYPE_UNSPECIFIED = 0;
+
+  // Accounts that people sign in with. An installation has at most one collection of this type.
+  //
+  // A message for accounts must have the string `id` with at most 63 characters, the strings `username` and `email`,
+  // and the bool `disabled`. A string `display_name` is optional. Client applications get it as the name of the person.
+  // All other fields belong to the application.
+  //
+  // People sign in with the username or the email address, so no two accounts can have the same ones. The backend
+  // stores both in lower case, and their columns need a `text.length` between 1 and 320. When `disabled` becomes
+  // `true`, the sessions of the account end, and the person cannot sign in anymore.
+  COLLECTION_TYPE_ACCOUNT = 1;
+}
+
+// The parent of the records in a collection.
+message ParentOptions {
+  // The name of the collection of the parent. Required.
+  string collection = 1;
+
+  // The name of the field with the id of the parent. Required.
+  string field = 2;
+}

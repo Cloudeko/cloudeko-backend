@@ -1,0 +1,1020 @@
+{
+  "version" : "20261228084115",
+  "name" : "create_backend_client_application_and_6_more",
+  "to" : "cc181cb7bdb49089",
+  "created" : "2026-12-28T08:41:15.273737341Z",
+  "changes" : [ {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.ClientApplicationEntity",
+      "name" : "backend_client_application",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "id",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "etag",
+        "type" : {
+          "kind" : "text",
+          "length" : 22
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "display_name",
+        "type" : {
+          "kind" : "text",
+          "length" : 200
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "redirect_urls",
+        "type" : {
+          "kind" : "json"
+        }
+      }, {
+        "id" : "5",
+        "name" : "scopes",
+        "type" : {
+          "kind" : "json"
+        }
+      }, {
+        "id" : "6",
+        "name" : "public",
+        "type" : {
+          "kind" : "boolean"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "create_time",
+        "type" : {
+          "kind" : "timestamp"
+        },
+        "attributes" : [ {
+          "kind" : "default_now"
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_client_application",
+        "columns" : [ "id" ]
+      }, {
+        "kind" : "comment",
+        "text" : "A client application, in the table `backend_client_application`. The field numbers are the ones of\n`cloudeko.backend.v1.ClientApplication`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.ClientSecretEntity",
+      "name" : "backend_client_secret",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "client_application",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "secret_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The SHA-256 hash of the secret. A fast hash is sufficient, because the secret has 256 random bits."
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_client_secret",
+        "columns" : [ "client_application" ]
+      }, {
+        "kind" : "comment",
+        "text" : "The secret of a client application that is not public, in the table `backend_client_secret`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.CollectionVersionEntity",
+      "name" : "backend_collection_version",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "service",
+        "type" : {
+          "kind" : "text",
+          "length" : 40
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "version",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT32"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The number of the version. The first one is 1."
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "definition",
+        "type" : {
+          "kind" : "bytes"
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The collections, as a `ServiceDefinition`. Not set after the service has deleted its last collection."
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "tables",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The tables of the collections, in the JSON format of Cloudeko Schema."
+        } ]
+      }, {
+        "id" : "5",
+        "name" : "statement_count",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT32"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The number of statements of the migration that have run, and the number of all its statements. The version is\ncomplete when both are equal. This is necessary for MariaDB, which commits every statement on its own. After a\nfailure, the next save continues with the first statement that has not run."
+        } ]
+      }, {
+        "id" : "6",
+        "name" : "statement_total",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT32"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "create_time",
+        "type" : {
+          "kind" : "timestamp"
+        },
+        "attributes" : [ {
+          "kind" : "default_now"
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_collection_version",
+        "columns" : [ "service", "version" ]
+      }, {
+        "kind" : "comment",
+        "text" : "One version of the collections of a service, in the table `backend_collection_version`. Each save that changes\nsomething adds a version."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.EventEntity",
+      "name" : "backend_event",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "sequence",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT64"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "identity"
+        }, {
+          "kind" : "comment",
+          "text" : "The position of the event. Later events have higher numbers."
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "id",
+        "type" : {
+          "kind" : "text",
+          "length" : 36
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The id that the function of the trigger gets. It is the same each time the event is processed."
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "service",
+        "type" : {
+          "kind" : "text",
+          "length" : 40
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "collection",
+        "type" : {
+          "kind" : "text",
+          "length" : 200
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "5",
+        "name" : "trigger_name",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "6",
+        "name" : "record_id",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "before",
+        "type" : {
+          "kind" : "bytes"
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The record before the write. Not set when the record was created."
+        } ]
+      }, {
+        "id" : "8",
+        "name" : "after",
+        "type" : {
+          "kind" : "bytes"
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The record after the write. Not set when the record was deleted."
+        } ]
+      }, {
+        "id" : "9",
+        "name" : "account",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The id of the account that made the write. Empty when a service made it or when the record expired."
+        } ]
+      }, {
+        "id" : "10",
+        "name" : "transaction_id",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "11",
+        "name" : "create_time",
+        "type" : {
+          "kind" : "timestamp"
+        },
+        "attributes" : [ {
+          "kind" : "default_now"
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_event",
+        "columns" : [ "sequence" ]
+      }, {
+        "kind" : "index",
+        "name" : "ux_backend_event_id",
+        "columns" : [ "id" ],
+        "unique" : true
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_event_service_collection_trigger_name_sequence",
+        "columns" : [ "service", "collection", "trigger_name", "sequence" ],
+        "unique" : false
+      }, {
+        "kind" : "comment",
+        "text" : "A write that a trigger has not processed yet, in the table `backend_event`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.SessionEntity",
+      "name" : "backend_session",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "id",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "account",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "sign_in_time",
+        "type" : {
+          "kind" : "timestamp"
+        }
+      }, {
+        "id" : "4",
+        "name" : "expire_time",
+        "type" : {
+          "kind" : "timestamp"
+        }
+      }, {
+        "id" : "5",
+        "name" : "cookie_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application."
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_session",
+        "columns" : [ "id" ]
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_session_account",
+        "columns" : [ "account" ],
+        "unique" : false
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_session_expire_time",
+        "columns" : [ "expire_time" ],
+        "unique" : false
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_session_cookie_hash",
+        "columns" : [ "cookie_hash" ],
+        "unique" : false
+      }, {
+        "kind" : "comment",
+        "text" : "The details of a session that Cloudeko IAM does not store, in the table `backend_session`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.FlowEntity",
+      "name" : "backend_flow",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "id",
+        "type" : {
+          "kind" : "text",
+          "length" : 43
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "definition",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "exchange",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The exchange in Cloudeko IAM for the current step, and its revision. Empty until the person has entered a username\nor an email address."
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "exchange_revision",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT64"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "5",
+        "name" : "provider_exchange",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The exchange in Cloudeko IAM for a sign-in at an identity provider. The person can use either this one or\n`exchange`."
+        } ]
+      }, {
+        "id" : "6",
+        "name" : "provider_state_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The SHA-256 hash of the parameter `state`, which the identity provider returns to the callback."
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "account",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The id of the account that started the flow, or of the account that signs in."
+        } ]
+      }, {
+        "id" : "8",
+        "name" : "revision",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT64"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The revision, which increases with every step. A request with an older revision fails."
+        } ]
+      }, {
+        "id" : "9",
+        "name" : "failure_count",
+        "type" : {
+          "kind" : "integer",
+          "size" : "INT32"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The number of wrong attempts."
+        } ]
+      }, {
+        "id" : "10",
+        "name" : "status",
+        "type" : {
+          "kind" : "text",
+          "length" : 30
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "11",
+        "name" : "encrypted_challenges",
+        "type" : {
+          "kind" : "bytes"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The challenges of the step, as an `AuthenticationFlow` that is encrypted with the root key. They can contain the\nsecret of a new authenticator app."
+        } ]
+      }, {
+        "id" : "12",
+        "name" : "expire_time",
+        "type" : {
+          "kind" : "timestamp"
+        }
+      }, {
+        "id" : "13",
+        "name" : "client",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The request of a client application. Empty when the sign-in is not for a client application."
+        } ]
+      }, {
+        "id" : "14",
+        "name" : "redirect_url",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "15",
+        "name" : "scope",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "16",
+        "name" : "state",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "17",
+        "name" : "nonce",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "18",
+        "name" : "code_challenge",
+        "type" : {
+          "kind" : "text",
+          "length" : 43
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "19",
+        "name" : "cookie_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The SHA-256 hashes of the cookie of the browser that started the flow, and of the code that the browser gets when\nthe flow is complete."
+        } ]
+      }, {
+        "id" : "20",
+        "name" : "completion_code_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        }
+      }, {
+        "id" : "21",
+        "name" : "session",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The id of the session that the completed flow created."
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_flow",
+        "columns" : [ "id" ]
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_flow_expire_time",
+        "columns" : [ "expire_time" ],
+        "unique" : false
+      }, {
+        "kind" : "comment",
+        "text" : "A sign-in that is in progress, or a change to how an account signs in, in the table `backend_flow`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.AuthorizationCodeEntity",
+      "name" : "backend_authorization_code",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "code_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The SHA-256 hash of the code."
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "client",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "account",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "session",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "5",
+        "name" : "redirect_url",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "6",
+        "name" : "scope",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "nonce",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "8",
+        "name" : "code_challenge",
+        "type" : {
+          "kind" : "text",
+          "length" : 43
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "9",
+        "name" : "expire_time",
+        "type" : {
+          "kind" : "timestamp"
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The time at which the code expires, or after its use, the time at which the access token expires."
+        } ]
+      }, {
+        "id" : "10",
+        "name" : "redeemed",
+        "type" : {
+          "kind" : "boolean"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "Whether the code was used. The access token of the code is valid while this entity exists."
+        } ]
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_authorization_code",
+        "columns" : [ "code_hash" ]
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_authorization_code_expire_time",
+        "columns" : [ "expire_time" ],
+        "unique" : false
+      }, {
+        "kind" : "comment",
+        "text" : "A code that a client application can exchange for tokens once, in the table `backend_authorization_code`."
+      } ]
+    }
+  }, {
+    "change" : "add_table_attribute",
+    "table" : {
+      "name" : "backend_client_secret"
+    },
+    "attribute" : {
+      "kind" : "foreign_key",
+      "name" : "fk_backend_client_secret_client_application",
+      "columns" : [ "client_application" ],
+      "table" : {
+        "name" : "backend_client_application"
+      },
+      "referencedColumns" : [ "id" ],
+      "onDelete" : "NO_ACTION",
+      "onUpdate" : "NO_ACTION"
+    }
+  } ]
+}

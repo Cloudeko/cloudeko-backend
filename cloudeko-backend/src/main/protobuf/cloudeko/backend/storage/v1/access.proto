@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package cloudeko.backend.storage.v1;
+
+import "cloudeko/schema/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AccessProto";
+option java_package = "dev.cloudeko.backend.storage.v1";
+
+// A client application, in the table `backend_client_application`. The field numbers are the ones of
+// `cloudeko.backend.v1.ClientApplication`.
+message ClientApplicationEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_client_application"};
+
+  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string etag = 2 [(cloudeko.schema.v1.column) = {text: {length: 22 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string display_name = 3 [(cloudeko.schema.v1.column) = {text: {length: 200}}];
+  repeated string redirect_urls = 4;
+  repeated string scopes = 5;
+  bool public = 6;
+  google.protobuf.Timestamp create_time = 7 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+}
+
+// The secret of a client application that is not public, in the table `backend_client_secret`.
+message ClientSecretEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_client_secret"};
+
+  string client_application = 1 [(cloudeko.schema.v1.column) = {
+    primary_key: true
+    text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}
+    foreign_key: {message: "cloudeko.backend.storage.v1.ClientApplicationEntity"}
+  }];
+
+  // The SHA-256 hash of the secret. A fast hash is sufficient, because the secret has 256 random bits.
+  bytes secret_hash = 2 [(cloudeko.schema.v1.column) = {bytes: {length: 32}}];
+}
