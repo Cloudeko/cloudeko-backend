@@ -61,7 +61,8 @@ backend.collections().save(Alarm.getDefaultInstance());
    }
    ```
 
-   For every setting, refer to [Command](docs/reference/command.md).
+   Every setting can also be an environment variable, which keeps passwords out of the file. For more information, refer
+   to [Command](docs/reference/command.md#environment-variables).
 
 3. Start the backend with a data folder, the path of its socket, and the settings file:
 

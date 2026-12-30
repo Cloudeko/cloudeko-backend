@@ -1,11 +1,14 @@
 package dev.cloudeko.backend.dist;
 
 import dev.cloudeko.backend.BackendService;
+import dev.cloudeko.backend.BackendServiceOptions;
 import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
+import io.vertx.core.json.JsonObject;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletionException;
 import sun.misc.Signal;
 
@@ -16,13 +19,15 @@ public class Main {
   private static final int SIGNAL_EXIT_CODE_BASE = 128;
 
   private final PrintStream errors;
+  private final Map<String, String> environment;
 
-  Main(PrintStream errors) {
+  Main(PrintStream errors, Map<String, String> environment) {
     this.errors = errors;
+    this.environment = environment;
   }
 
   public static void main(String[] arguments) {
-    System.exit(new Main(System.err).run(List.of(arguments)));
+    System.exit(new Main(System.err, System.getenv()).run(List.of(arguments)));
   }
 
   /**
@@ -51,8 +56,11 @@ public class Main {
   }
 
   private void serve(CommandLine arguments) {
-    BackendService service = BackendService.create(new SettingsFile(Path.of(arguments.settingsFile())).read()
-        .setDataDirectory(arguments.dataDirectory()).setSocket(arguments.socket()));
+    JsonObject settings = arguments.settingsFile().map(file -> new SettingsFile(Path.of(file)).read()).orElseGet(
+        JsonObject::new);
+    new SettingsEnvironment(environment).writeTo(settings);
+    BackendService service = BackendService.create(new BackendServiceOptions(settings).setDataDirectory(arguments
+        .dataDirectory()).setSocket(arguments.socket()));
     Promise<Void> shutdown = Promise.promise();
     stopOnSignal(new Signal("INT"), shutdown);
     stopOnSignal(new Signal("TERM"), shutdown);

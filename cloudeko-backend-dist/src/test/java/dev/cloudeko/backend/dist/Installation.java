@@ -7,6 +7,7 @@ import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 record Installation(Path folder) {
 
@@ -31,6 +32,19 @@ record Installation(Path folder) {
                   new JsonObject().put("id", "example.com").put(
                       "name", "Plant").put("origins", new JsonArray().add("https://console.example.com"))));
     }
+  }
+
+  Map<String, String> createEnvironment() throws IOException {
+    JsonObject settings = createSettings();
+    JsonObject identity = settings.getJsonObject("identity");
+    JsonObject relyingParty = identity.getJsonObject("relyingParty");
+    return Map.of("CLOUDEKO_BACKEND_DATABASE_URL", settings.getJsonObject("database").getString("url"),
+        "CLOUDEKO_BACKEND_LISTEN", settings.getString("listen"),
+        "CLOUDEKO_BACKEND_IDENTITY_ISSUER", identity.getString("issuer"),
+        "CLOUDEKO_BACKEND_IDENTITY_LOGIN_URL", identity.getString("loginUrl"),
+        "CLOUDEKO_BACKEND_IDENTITY_RELYING_PARTY_ID", relyingParty.getString("id"),
+        "CLOUDEKO_BACKEND_IDENTITY_RELYING_PARTY_NAME", relyingParty.getString("name"),
+        "CLOUDEKO_BACKEND_IDENTITY_RELYING_PARTY_ORIGINS", relyingParty.getJsonArray("origins").getString(0));
   }
 
   List<String> write(JsonObject settings) throws IOException {

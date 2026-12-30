@@ -1,12 +1,12 @@
 package dev.cloudeko.backend.dist;
 
 import com.fasterxml.jackson.core.JacksonException;
-import dev.cloudeko.backend.BackendServiceOptions;
 import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -21,10 +21,15 @@ class SettingsFile {
     this.path = path;
   }
 
-  BackendServiceOptions read() {
+  JsonObject read() {
     JsonObject settings = parse();
     Set<String> unknownNames = new TreeSet<>(settings.fieldNames());
     unknownNames.removeAll(NAMES);
+    for (String name : List.of("database", "identity")) {
+      if (settings.containsKey(name) && !(settings.getValue(name) instanceof JsonObject)) {
+        throw new UsageException("Settings file '" + path + "' does not contain a JSON object in '" + name + "'.");
+      }
+    }
     if (settings.getValue("identity") instanceof JsonObject identity) {
       identity.fieldNames().stream().filter(name -> !IDENTITY_NAMES.contains(name)).forEach(name -> unknownNames.add(
           "identity." + name));
@@ -34,7 +39,7 @@ class SettingsFile {
           + " '" + unknownNames.iterator().next()
           + "'.");
     }
-    return new BackendServiceOptions(settings);
+    return settings;
   }
 
   private JsonObject parse() {

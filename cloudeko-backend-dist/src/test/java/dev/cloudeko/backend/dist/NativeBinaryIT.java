@@ -39,6 +39,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -74,16 +75,17 @@ class NativeBinaryIT {
     }
   }
 
-  private Process launch(List<String> arguments) throws IOException {
+  private Process launch(List<String> arguments, Map<String, String> environment) throws IOException {
     List<String> command = new ArrayList<>(List.of(binary.toString()));
     command.addAll(arguments);
     ProcessBuilder builder = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT);
+    builder.environment().putAll(environment);
     return builder.start();
   }
 
   private JsonObject start(Installation installation) throws IOException {
     JsonObject settings = installation.createSettings();
-    process = launch(installation.write(settings));
+    process = launch(installation.write(settings), Map.of());
     await().atMost(TIMEOUT).until(() -> Files.exists(installation.getSocket()));
     return settings;
   }
@@ -95,7 +97,7 @@ class NativeBinaryIT {
 
   @Test
   void exitsWithTwoWithoutArguments() throws Exception {
-    process = launch(List.of());
+    process = launch(List.of(), Map.of());
 
     assertThat(process.onExit().get(TIMEOUT.toSeconds(), TimeUnit.SECONDS).exitValue()).isEqualTo(2);
   }
@@ -110,6 +112,18 @@ class NativeBinaryIT {
 
     assertThat(process.onExit().get(TIMEOUT.toSeconds(), TimeUnit.SECONDS).exitValue()).isZero();
     assertThat(installation.getSocket()).doesNotExist();
+  }
+
+  @Test
+  void readsItsSettingsFromItsEnvironment() throws Exception {
+    Installation installation = new Installation(folder);
+    Map<String, String> environment = installation.createEnvironment();
+
+    process = launch(List.of(installation.getDataDirectory().toString(), installation.getSocket().toString()), environment);
+    await().atMost(TIMEOUT).until(() -> Files.exists(installation.getSocket()));
+
+    String issuer = environment.get("CLOUDEKO_BACKEND_IDENTITY_ISSUER");
+    assertThat(get(issuer + "/.well-known/openid-configuration").getString("issuer")).isEqualTo(issuer);
   }
 
   @Test
