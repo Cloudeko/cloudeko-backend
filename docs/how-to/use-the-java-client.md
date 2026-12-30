@@ -12,7 +12,7 @@ connection to the backend is lost, it connects again.
    <dependency>
      <groupId>dev.cloudeko</groupId>
      <artifactId>cloudeko-backend-api</artifactId>
-     <version>0.1.0</version>
+     <version>0.2.0</version>
    </dependency>
    <dependency>
      <groupId>io.vertx</groupId>
