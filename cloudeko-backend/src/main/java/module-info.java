@@ -17,6 +17,7 @@ module dev.cloudeko.backend {
   requires dev.cloudeko.aip.api;
   requires dev.cloudeko.database;
   requires com.fasterxml.jackson.databind;
+  requires com.google.common;
   requires com.google.crypto.tink;
   requires com.google.protobuf;
   requires com.nimbusds.jose.jwt;

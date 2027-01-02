@@ -38,8 +38,12 @@ backend calls such an application a client application.
 
    Only use the redirect URL of the flow, never one from a parameter of the page. `getClientName()` returns the name of
    the client application, so that you can show it. The flow also has tokens, so you can sign the person in to your own
-   application at the same time.
+   application at the same time. In a sign-in from a command-line tool, `getTokens()` returns `null`.
 
 While the session exists, the person can sign in to other client applications without entering their password again. The
 backend does not ask the person for consent, because only an account with the permission `clients.create` can add a
 client application.
+
+## Related
+
+- [Sign in from a command-line tool](sign-in-from-a-command-line-tool.md)

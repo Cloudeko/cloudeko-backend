@@ -27,13 +27,13 @@ abstract class AccountFlow extends FlowDefinition {
   @Override
   Future<AuthenticationFlow> start(String accessToken) {
     return accessTokens.getSessionByToken(accessToken)
-        .compose(session -> exchanges.startWithSubject(getName(), new AccountName(session
-            .getAccount())).compose(exchange -> createFlow(session.getAccount(), exchange)));
+        .compose(session -> exchanges.startWithSubject(getName(), new AccountName(session.account()))
+            .compose(exchange -> createFlow(session.account(), exchange)));
   }
 
   @Override
   Future<Boolean> isAllowed(Flow flow, String accessToken) {
-    return accessTokens.getSessionByToken(accessToken).map(session -> session.getAccount().equals(flow.entity().getAccount()));
+    return accessTokens.getSessionByToken(accessToken).map(session -> session.account().equals(flow.entity().getAccount()));
   }
 
   private Future<AuthenticationFlow> createFlow(String account, Exchange exchange) {

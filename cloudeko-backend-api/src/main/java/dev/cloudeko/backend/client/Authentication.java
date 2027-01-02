@@ -4,6 +4,7 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Struct;
 import com.google.protobuf.util.JsonFormat;
 import dev.cloudeko.backend.api.v1.AuthenticationServiceGrpcClient;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.IssueServiceTokenRequest;
 import dev.cloudeko.backend.api.v1.IssueTransactionTokenRequest;
 import dev.cloudeko.backend.api.v1.RefreshSessionRequest;
@@ -125,11 +126,26 @@ public class Authentication implements AuthenticationProvider {
    * the session.
    *
    * @param refreshToken the refresh token
-   * @return a future that completes with the new tokens
+   * @return a future that completes with the new tokens, or fails with {@code UNAUTHENTICATED} when the token is not
+   * valid or the session has ended
    */
   public Future<Tokens> refresh(String refreshToken) {
+    return refresh(refreshToken, Device.getDefaultInstance());
+  }
+
+  /**
+   * Exchanges a refresh token for new tokens like {@link #refresh(String)}, and replaces the device of the session. An
+   * application calls this method so that the list of sessions shows the address that the person used last.
+   *
+   * @param refreshToken the refresh token
+   * @param device the IP address and the user agent of the browser. An empty message keeps the device of the session
+   * @return a future that completes with the new tokens, or fails with {@code UNAUTHENTICATED} when the token is not
+   * valid or the session has ended
+   * @see Flow#withDevice(Device)
+   */
+  public Future<Tokens> refresh(String refreshToken, Device device) {
     return backend.send(AuthenticationServiceGrpcClient.RefreshSession, RefreshSessionRequest.newBuilder()
-        .setRefreshToken(refreshToken).build());
+        .setRefreshToken(refreshToken).setDevice(device).build());
   }
 
   /**

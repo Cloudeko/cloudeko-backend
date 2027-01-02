@@ -7,6 +7,7 @@ import dev.cloudeko.backend.access.internal.ExchangeClient;
 import dev.cloudeko.backend.access.internal.IamServer;
 import dev.cloudeko.backend.access.internal.KeyClient;
 import dev.cloudeko.backend.access.internal.RoleClient;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.database.internal.SqlDatabase;
 import dev.cloudeko.iam.Iam;
 import dev.cloudeko.iam.IamOptions;
@@ -33,13 +34,14 @@ import java.lang.System.Logger.Level;
 
 public class IamServerImpl implements IamServer, Deployable {
   private static final System.Logger LOGGER = System.getLogger(IamServerImpl.class.getName());
-  private static final long EXPIRY_PERIOD_MILLIS = 3_600_000;
+  private static final long EXPIRY_PERIOD_MILLIS = 60_000;
   private final SqlDatabase database;
   private final IamOptions options;
   private EventBusGrpcServer server;
   private EventBusGrpcClient client;
   private Iam iam;
   private OpenFgaStore store;
+  private SessionClientImpl sessions;
 
   public IamServerImpl(SqlDatabase database, IamOptions options) {
     this.database = database;
@@ -89,6 +91,11 @@ public class IamServerImpl implements IamServer, Deployable {
   }
 
   @Override
+  public SessionClient getSessionClient() {
+    return sessions;
+  }
+
+  @Override
   public ExchangeClient getExchangeClient() {
     return new ExchangeClientImpl(AuthenticationGrpcClient.create(client));
   }
@@ -103,7 +110,9 @@ public class IamServerImpl implements IamServer, Deployable {
     server.addService(OpenFgaService.create(vertx, database.createPool(vertx), database.createDriver(),
         new OpenFgaServiceOptions().withListObjects(AccessClientImpl.MAX_LISTED_RESOURCES,
             AccessClientImpl.LIST_DEADLINE)));
-    iam = Iam.iam(vertx, database.createPool(vertx), database.createDriver(), openFga, options).bind(server);
+    sessions = new SessionClientImpl(AuthenticationGrpcClient.create(client), vertx.eventBus());
+    iam = Iam.iam(vertx, database.createPool(vertx), database.createDriver(), openFga, options).bind(server)
+        .sessionEndHandler(sessions::handleEnd);
     store = new OpenFgaStore(openFga, vertx.eventBus());
     vertx.setPeriodic(EXPIRY_PERIOD_MILLIS, _ -> iam.purge().onFailure(failure -> LOGGER.log(Level.WARNING,
         "The expired sessions and factors of Cloudeko IAM cannot be deleted.", failure)));

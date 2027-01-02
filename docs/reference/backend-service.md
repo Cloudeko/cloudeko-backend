@@ -65,17 +65,26 @@ When an account makes one of these calls, it needs the following permissions:
 | `GET /.well-known/openid-configuration` | Returns the configuration of the OpenID Connect provider         |
 | `GET /oauth2/authorize`, `POST /oauth2/authorize` | Starts a sign-in for a client application              |
 | `GET /oauth2/continue`                  | Completes the sign-in in the browser that started it             |
-| `POST /oauth2/token`                    | Exchanges a code for tokens                                      |
+| `POST /oauth2/token`                    | Exchanges a code or a refresh token for tokens                   |
+| `POST /oauth2/device_authorization`     | Returns the codes for a sign-in from a command-line tool         |
+| `GET /oauth2/device`, `POST /oauth2/device` | Shows the page where a person confirms the code of a command-line tool |
 | `GET /oauth2/userinfo`                  | Returns the profile of the account                               |
 | `GET /oauth2/jwks`                      | Returns the public keys that verify the tokens                   |
 | `GET /callback/<PROVIDER>`              | Sends a browser that returns from an identity provider to the login page |
 
-The only supported response type is `code`, and the only supported code challenge method is `S256`. Client applications
-do not get a refresh token.
+The only supported response type is `code`, and the only supported code challenge method is `S256`. The tokens of a
+client application depend on how the person signs in:
+
+| Token         | Sign-in in the browser                       | Sign-in from a command-line tool                            |
+| ------------- | -------------------------------------------- | ----------------------------------------------------------- |
+| Access token  | Valid for 1 h, and only at `/oauth2/userinfo` | Valid for 5 min, for the calls of the account and at `/oauth2/userinfo` |
+| Refresh token | None                                         | Can be used once, until the session ends                    |
+| ID token      | With the scope `openid`                      | With the scope `openid`                                     |
 
 - **Code**: It can be used once, within 60 s. When it is used a second time, someone may have copied it, so the backend
   also revokes the access token of the first use.
-- **Access token**: It is valid for 1 h, and only at `/oauth2/userinfo`.
+- **Device code**: It can be used once, within 15 min. Only a client application with the option `device_sign_in` can
+  request one.
 - **ID token**: It is signed with RS256, which every OpenID Connect client supports. The backend signs all other tokens
   with ES256. `/oauth2/jwks` returns the keys for both algorithms, and the header `kid` of a token names its key.
 

@@ -46,6 +46,35 @@ For an explanation of flows and their statuses, refer to [Sign-in and tokens](..
    A refresh token can be used once. When it is used a second time, someone has copied it, so the backend ends the
    session.
 
+## Show where a person is signed in
+
+The backend does not see the browser. To store the IP address and the user agent with the session, send them with each
+step of the sign-in and with each refresh:
+
+```java
+Device device = Device.newBuilder()
+    .setAddress(request.remoteAddress().hostAddress())
+    .setUserAgent(Objects.requireNonNullElse(request.getHeader("User-Agent"), ""))
+    .build();
+
+authentication.flow(id).get().compose(flow -> flow.withDevice(device).password(username, password));
+authentication.refresh(refreshToken, device);
+```
+
+Behind a reverse proxy, `remoteAddress()` is the address of the proxy. Read the address of the browser from the header
+that your proxy sets, such as `X-Forwarded-For`.
+
+You can then list the sessions of an account, and end one that the person does not recognize:
+
+```java
+AccountReference<User> anne = users.record("anne");
+
+anne.sessions().list().onSuccess(sessions -> sessions.forEach(session ->
+    show(session.getId(), session.getDevice().getUserAgent(), session.getDevice().getAddress(),
+        session.getLastSeenTime())));
+anne.session(sessionId).end();
+```
+
 ## Sign in with a passkey
 
 A passkey belongs to an account, so the person enters their username first. The next challenge then has the options for

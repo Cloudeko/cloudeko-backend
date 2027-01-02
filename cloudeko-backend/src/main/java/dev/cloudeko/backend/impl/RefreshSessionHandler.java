@@ -15,6 +15,6 @@ class RefreshSessionHandler extends UnaryHandler<RefreshSessionRequest, Tokens> 
 
   @Override
   protected Future<Tokens> respond(RefreshSessionRequest request) {
-    return accessTokens.refresh(request.getRefreshToken());
+    return accessTokens.refresh(request.getRefreshToken(), request.getDevice());
   }
 }

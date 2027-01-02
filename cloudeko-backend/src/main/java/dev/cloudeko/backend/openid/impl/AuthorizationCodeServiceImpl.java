@@ -7,10 +7,10 @@ import com.nimbusds.oauth2.sdk.AuthorizationSuccessResponse;
 import com.nimbusds.oauth2.sdk.ResponseMode;
 import com.nimbusds.oauth2.sdk.id.Issuer;
 import com.nimbusds.oauth2.sdk.id.State;
+import dev.cloudeko.backend.access.internal.Session;
 import dev.cloudeko.backend.account.internal.Secret;
-import dev.cloudeko.backend.account.internal.Session;
 import dev.cloudeko.backend.openid.internal.AuthorizationCodeService;
-import dev.cloudeko.backend.signin.internal.SignInRequest;
+import dev.cloudeko.backend.signin.internal.SignInRequest.BrowserSignIn;
 import dev.cloudeko.backend.storage.internal.AuthorizationCodeBackend;
 import dev.cloudeko.backend.storage.v1.AuthorizationCodeEntity;
 import dev.cloudeko.data.Database;
@@ -40,14 +40,14 @@ public class AuthorizationCodeServiceImpl implements AuthorizationCodeService {
   }
 
   @Override
-  public Future<AuthorizationSuccessResponse> issue(SignInRequest request, Session session) {
+  public Future<AuthorizationSuccessResponse> issue(BrowserSignIn request, Session session) {
     Secret code = Secret.create();
     Instant time = clock.instant();
     AuthorizationCodeEntity entity = AuthorizationCodeEntity.newBuilder()
         .setCodeHash(code.hash())
         .setClient(request.client())
-        .setAccount(session.getAccount())
-        .setSession(session.getId())
+        .setAccount(session.account())
+        .setSession(session.id())
         .setRedirectUrl(request.redirectUrl())
         .setScope(request.scope())
         .setNonce(request.nonce())

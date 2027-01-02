@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import com.google.protobuf.Any;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
-import dev.cloudeko.backend.account.internal.SessionService;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.api.v1.Binding;
 import dev.cloudeko.backend.api.v1.CreateRecord;
 import dev.cloudeko.backend.api.v1.DeleteRecord;
@@ -64,7 +64,7 @@ public abstract class RecordDatabaseTest extends IamDatabaseTest {
   protected Database database;
   protected CollectionCatalog catalog;
   protected RecordService records;
-  protected SessionService sessions;
+  protected SessionClient sessions;
 
   @BeforeEach
   void startBackend() throws TimeoutException {

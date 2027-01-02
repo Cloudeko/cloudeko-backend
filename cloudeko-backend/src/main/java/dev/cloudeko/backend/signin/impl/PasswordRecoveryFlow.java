@@ -4,7 +4,6 @@ import dev.cloudeko.backend.access.internal.AccountName;
 import dev.cloudeko.backend.access.internal.ExchangeClient;
 import dev.cloudeko.backend.account.internal.Account;
 import dev.cloudeko.backend.account.internal.AccountService;
-import dev.cloudeko.backend.account.internal.SessionService;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Challenge;
@@ -12,7 +11,6 @@ import dev.cloudeko.backend.api.v1.ContinueFlowRequest;
 import dev.cloudeko.backend.api.v1.Delivery;
 import dev.cloudeko.backend.api.v1.Method;
 import dev.cloudeko.backend.storage.v1.FlowEntity;
-import dev.cloudeko.iam.authentication.v1.Result;
 import io.vertx.core.Future;
 import io.vertx.grpc.common.GrpcStatus;
 import io.vertx.grpc.server.StatusException;
@@ -20,13 +18,10 @@ import java.util.List;
 
 class PasswordRecoveryFlow extends FlowDefinition {
   private final AccountService accounts;
-  private final SessionService sessions;
 
-  PasswordRecoveryFlow(FlowStore store, ExchangeClient exchanges, AccountService accounts,
-      SessionService sessions) {
+  PasswordRecoveryFlow(FlowStore store, ExchangeClient exchanges, AccountService accounts) {
     super("recover-password", store, exchanges);
     this.accounts = accounts;
-    this.sessions = sessions;
   }
 
   @Override
@@ -53,11 +48,6 @@ class PasswordRecoveryFlow extends FlowDefinition {
     if (flow.entity().getExchange().isEmpty()) {
       throw new StatusException(GrpcStatus.PERMISSION_DENIED, "The credentials are wrong.");
     }
-  }
-
-  @Override
-  Future<AuthenticationFlow> complete(Flow flow, Result result) {
-    return sessions.endByAccount(AccountName.create(result.getAccount()).id()).compose(_ -> super.complete(flow, result));
   }
 
   private Future<AuthenticationFlow> createCode(Flow flow, Account account) {

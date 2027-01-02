@@ -12,13 +12,13 @@ import com.nimbusds.oauth2.sdk.pkce.CodeChallenge;
 import com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod;
 import com.nimbusds.openid.connect.sdk.OIDCError;
 import com.nimbusds.openid.connect.sdk.Prompt;
+import dev.cloudeko.backend.access.internal.Session;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.internal.Secret;
-import dev.cloudeko.backend.account.internal.Session;
-import dev.cloudeko.backend.account.internal.SessionService;
 import dev.cloudeko.backend.openid.internal.AuthorizationCodeService;
 import dev.cloudeko.backend.openid.internal.ClientApplicationService;
 import dev.cloudeko.backend.signin.internal.AccessTokenService;
-import dev.cloudeko.backend.signin.internal.SignInRequest;
+import dev.cloudeko.backend.signin.internal.SignInRequest.BrowserSignIn;
 import dev.cloudeko.backend.signin.internal.SignInService;
 import dev.cloudeko.backend.storage.v1.ClientApplicationEntity;
 import io.vertx.core.Future;
@@ -36,18 +36,17 @@ class AuthorizeHandler extends EndpointHandler {
 
   private static final Pattern CODE_CHALLENGE = Pattern.compile("[A-Za-z0-9_-]{43}");
   private static final Pattern SECONDS = Pattern.compile("[0-9]{1,9}");
-  private static final Duration FLOW_LIFETIME = Duration.ofHours(1);
 
   private final ClientApplicationService clients;
   private final SignInService signIns;
-  private final SessionService sessions;
+  private final SessionClient sessions;
   private final AccessTokenService accessTokens;
   private final AuthorizationCodeService codes;
   private final InstantSource clock;
   private final Issuer issuer;
   private final String loginUrl;
 
-  AuthorizeHandler(ClientApplicationService clients, SignInService signIns, SessionService sessions,
+  AuthorizeHandler(ClientApplicationService clients, SignInService signIns, SessionClient sessions,
       AccessTokenService accessTokens, AuthorizationCodeService codes, InstantSource clock, String issuer, String loginUrl) {
     this.clients = clients;
     this.signIns = signIns;
@@ -81,8 +80,8 @@ class AuthorizeHandler extends EndpointHandler {
   private Future<Void> authorize(RoutingContext context, ClientApplicationEntity client, String redirectUrl) {
     AuthorizationRequest authorization = readAuthorization(context);
     checkSupported(authorization);
-    SignInRequest request = new SignInRequest(client.getId(), redirectUrl, readScope(authorization, client), readParameter(
-        context, "state"), readParameter(context, "nonce"), authorization.getCodeChallenge().getValue());
+    BrowserSignIn request = new BrowserSignIn(client.getId(), redirectUrl, checkScope(authorization.getScope(), client),
+        readParameter(context, "state"), readParameter(context, "nonce"), authorization.getCodeChallenge().getValue());
     Prompt prompt = Objects.requireNonNullElse(authorization.getPrompt(), new Prompt());
     return findSession(context, prompt, readMaxAge(context)).compose(session -> {
       if (session.isPresent()) {
@@ -91,10 +90,8 @@ class AuthorizeHandler extends EndpointHandler {
       if (prompt.contains(Prompt.Type.NONE)) {
         throw new OAuthException(OIDCError.LOGIN_REQUIRED);
       }
-      BrowserCookies cookies = new BrowserCookies(context);
-      Secret secret = cookies.find(BrowserCookies.FLOW).orElseGet(Secret::create);
-      cookies.add(BrowserCookies.FLOW, secret, FLOW_LIFETIME);
-      return signIns.start(request, secret).compose(flow -> redirect(context, loginUrl + "?flow=" + flow));
+      return signIns.start(request, new BrowserCookies(context).renewFlowSecret())
+          .compose(flow -> redirect(context, loginUrl + "?flow=" + flow));
     });
   }
 
@@ -128,17 +125,6 @@ class AuthorizeHandler extends EndpointHandler {
     }
   }
 
-  private String readScope(AuthorizationRequest authorization, ClientApplicationEntity client) {
-    if (authorization.getScope() == null) {
-      return "";
-    }
-    if (!client.getScopesList().containsAll(authorization.getScope().toStringList())) {
-      throw new OAuthException(OAuth2Error.INVALID_SCOPE.setDescription("The client application is not allowed to request"
-          + " one of the scopes."));
-    }
-    return authorization.getScope().toString();
-  }
-
   private Optional<Duration> readMaxAge(RoutingContext context) {
     String maxAge = readParameter(context, "max_age");
     if (maxAge.isEmpty()) {
@@ -159,11 +145,11 @@ class AuthorizeHandler extends EndpointHandler {
     }
     return sessions.findByCookie(secret.get()).compose(session -> session.isEmpty()
         ? Future.succeededFuture(Optional.empty())
-        : accessTokens.getSession(session.get().getId()).map(Optional::of).recover(
+        : accessTokens.getSession(session.get().id()).map(Optional::of).recover(
             failure -> failure instanceof StatusException
                 ? Future.succeededFuture(Optional.empty())
                 : Future.failedFuture(failure)))
-        .map(session -> session.filter(value -> maxAge.isEmpty() || !value.getSignInTime().plus(maxAge
+        .map(session -> session.filter(value -> maxAge.isEmpty() || !value.signInTime().plus(maxAge
             .get()).isBefore(clock.instant())));
   }
 }

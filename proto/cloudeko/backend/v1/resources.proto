@@ -69,4 +69,9 @@ message ClientApplication {
 
   // The time at which the client application was created. The backend sets it.
   google.protobuf.Timestamp create_time = 7;
+
+  // Whether people can sign in to the client application with a code from a device without a browser, such as a
+  // command-line tool on a server. The tokens of such a session give access to everything that the account can access,
+  // so set this only for your own programs.
+  bool device_sign_in = 8;
 }

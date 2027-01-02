@@ -3,13 +3,14 @@ package dev.cloudeko.backend.signin.impl;
 import com.google.crypto.tink.Aead;
 import dev.cloudeko.backend.access.internal.ExchangeClient;
 import dev.cloudeko.backend.access.internal.IamServer;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.internal.AccountService;
 import dev.cloudeko.backend.account.internal.SecretCipher;
-import dev.cloudeko.backend.account.internal.SessionService;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.ContinueFlowRequest;
 import dev.cloudeko.backend.api.v1.GetFlowRequest;
 import dev.cloudeko.backend.api.v1.StartFlowRequest;
+import dev.cloudeko.backend.signin.internal.AccessTokenService;
 import dev.cloudeko.backend.signin.internal.FlowService;
 import dev.cloudeko.backend.storage.internal.FlowBackend;
 import dev.cloudeko.data.Database;
@@ -30,18 +31,19 @@ public class FlowServiceImpl implements FlowService {
   private final Map<String, FlowDefinition> definitionsByName;
 
   public FlowServiceImpl(Database database, Aead rootKey, InstantSource clock, IamServer iam, AccountService accounts,
-      SessionService sessions, AccessTokenServiceImpl accessTokens, String issuer,
+      AccessTokenService accessTokens, String issuer,
       boolean hasProviders) {
     ExchangeClient exchanges = iam.getExchangeClient();
     this.flows = new FlowBackend(database);
-    this.store = new FlowStore(database, new SecretCipher(rootKey), clock);
-    this.signInFlow = new SignInFlow(store, exchanges, iam.getAccountClient(), accounts, sessions, accessTokens,
-        issuer,
+    SessionClient sessions = iam.getSessionClient();
+    SecretCipher cipher = new SecretCipher(rootKey);
+    this.store = new FlowStore(database, sessions, cipher, clock);
+    this.signInFlow = new SignInFlow(store, exchanges, iam.getAccountClient(), accounts, sessions, cipher, issuer,
         hasProviders);
     Stream<FlowDefinition> definitions = Stream.of(
         signInFlow,
-        new PasswordRecoveryFlow(store, exchanges, accounts, sessions),
-        new PasswordChangeFlow(store, exchanges, accessTokens, sessions),
+        new PasswordRecoveryFlow(store, exchanges, accounts),
+        new PasswordChangeFlow(store, exchanges, accessTokens),
         new FactorFlow(ExchangeClient.ADD_TOTP, store, exchanges, accessTokens),
         new FactorFlow(ExchangeClient.ADD_PASSKEY, store, exchanges, accessTokens),
         new FactorFlow(ExchangeClient.ADD_PROVIDER, store, exchanges, accessTokens),

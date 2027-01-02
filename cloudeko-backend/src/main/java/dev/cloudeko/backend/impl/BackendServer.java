@@ -5,12 +5,12 @@ import dev.cloudeko.backend.BackendServiceOptions;
 import dev.cloudeko.backend.IdentityOptions;
 import dev.cloudeko.backend.access.internal.IamServer;
 import dev.cloudeko.backend.access.internal.KeyClient;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.impl.AccountAdministrationImpl;
 import dev.cloudeko.backend.account.impl.AccountServiceImpl;
-import dev.cloudeko.backend.account.impl.SessionServiceImpl;
 import dev.cloudeko.backend.account.internal.AccountAdministration;
 import dev.cloudeko.backend.account.internal.AccountService;
-import dev.cloudeko.backend.account.internal.SessionService;
+import dev.cloudeko.backend.account.internal.SecretCipher;
 import dev.cloudeko.backend.collection.impl.CollectionCatalogImpl;
 import dev.cloudeko.backend.collection.internal.MutableCollectionCatalog;
 import dev.cloudeko.backend.connection.impl.ConnectionServiceImpl;
@@ -20,9 +20,11 @@ import dev.cloudeko.backend.migration.impl.CollectionServiceImpl;
 import dev.cloudeko.backend.migration.internal.CollectionService;
 import dev.cloudeko.backend.openid.impl.AuthorizationCodeServiceImpl;
 import dev.cloudeko.backend.openid.impl.ClientApplicationServiceImpl;
+import dev.cloudeko.backend.openid.impl.DeviceAuthorizationServiceImpl;
 import dev.cloudeko.backend.openid.impl.OpenIdProvider;
 import dev.cloudeko.backend.openid.internal.AuthorizationCodeService;
 import dev.cloudeko.backend.openid.internal.ClientApplicationService;
+import dev.cloudeko.backend.openid.internal.DeviceAuthorizationService;
 import dev.cloudeko.backend.permission.impl.BindingServiceImpl;
 import dev.cloudeko.backend.permission.impl.PermissionServiceImpl;
 import dev.cloudeko.backend.permission.impl.RoleServiceImpl;
@@ -35,6 +37,7 @@ import dev.cloudeko.backend.signin.impl.FlowServiceImpl;
 import dev.cloudeko.backend.signin.impl.SignInServiceImpl;
 import dev.cloudeko.backend.signin.impl.TokenServiceImpl;
 import dev.cloudeko.backend.signin.impl.TransactionTokenServiceImpl;
+import dev.cloudeko.backend.signin.internal.AccessTokenService;
 import dev.cloudeko.backend.signin.internal.SignInService;
 import dev.cloudeko.backend.signin.internal.TransactionTokenService;
 import dev.cloudeko.backend.trigger.impl.TriggerServiceImpl;
@@ -81,11 +84,11 @@ class BackendServer {
     InstantSource clock = Clock.systemUTC();
     MutableCollectionCatalog catalog = new CollectionCatalogImpl(sqlDatabase);
     Database database = Database.builder(pool, sqlDatabase.createDriver()).extension(new ProtobufExtension()).build();
-    SessionService sessions = new SessionServiceImpl(vertx, database, iam.getAccountClient(), clock, EXPIRY_PERIOD);
+    SessionClient sessions = iam.getSessionClient();
     AccountService accounts = new AccountServiceImpl(database, catalog);
-    AccountAdministration administration = new AccountAdministrationImpl(iam, accounts, sessions);
+    AccountAdministration administration = new AccountAdministrationImpl(iam, accounts);
     PermissionService permissions = new PermissionServiceImpl(iam.getAccessClient(), database, sqlDatabase, catalog, clock);
-    AccessTokenServiceImpl accessTokens = new AccessTokenServiceImpl(iam.getAccountClient(), accounts, sessions);
+    AccessTokenService accessTokens = new AccessTokenServiceImpl(sessions, accounts);
     StoreCatalog stores = new StoreCatalog(database, sqlDatabase, catalog, permissions, iam.getBindingClient(), administration);
     RecordService records = new RecordServiceImpl(vertx, clock, stores, iam.getAccessClient(), sessions, accessTokens,
         EXPIRY_PERIOD);
@@ -94,10 +97,10 @@ class BackendServer {
     TokenServiceImpl tokens = new TokenServiceImpl(iam.getKeyClient(), clock, identity.getIssuer());
     TransactionTokenService transactionTokens = new TransactionTokenServiceImpl(tokens, accessTokens, clock,
         identity.getIssuer());
-    FlowServiceImpl flows = new FlowServiceImpl(database, rootKey, clock, iam, accounts, sessions, accessTokens,
+    FlowServiceImpl flows = new FlowServiceImpl(database, rootKey, clock, iam, accounts, accessTokens,
         identity.getIssuer(),
         !identity.getProviders().isEmpty());
-    SignInService signIns = new SignInServiceImpl(database, clock, flows, accessTokens);
+    SignInService signIns = new SignInServiceImpl(database, clock, flows, sessions, accessTokens);
     ClientApplicationService clients = new ClientApplicationServiceImpl(database);
     ConnectionService connections = new ConnectionServiceImpl(vertx);
     GrpcServer grpcServer = GrpcServer.server(vertx, new GrpcServerOptions().setMaxMessageSize(MAX_REQUEST_BYTES))
@@ -111,8 +114,10 @@ class BackendServer {
     socketServer = vertx.createHttpServer().requestHandler(new AuthenticationHandler(connections, accessTokens,
         transactionTokens, grpcServer));
     AuthorizationCodeService codes = new AuthorizationCodeServiceImpl(database, clock, identity.getIssuer());
+    DeviceAuthorizationService devices = new DeviceAuthorizationServiceImpl(database, sessions, new SecretCipher(rootKey),
+        clock, identity.getIssuer());
     OpenIdProvider openId = new OpenIdProvider(signIns, accounts, sessions, accessTokens, iam.getKeyClient(), tokens,
-        clients, codes, clock, identity.getIssuer(), identity.getLoginUrl());
+        clients, codes, devices, clock, identity.getIssuer(), identity.getLoginUrl());
     addressServer = vertx.createHttpServer(new HttpServerOptions().setMaxInitialLineLength(MAX_URL_BYTES)).requestHandler(
         openId.createRouter(vertx));
   }
@@ -120,8 +125,8 @@ class BackendServer {
   Future<?> start() {
     return collections.start()
         .compose(_ -> checkRootKey())
-        .compose(_ -> listenOnSocket())
-        .compose(_ -> listenOnAddress());
+        .compose(_ -> listenOnAddress())
+        .compose(_ -> listenOnSocket());
   }
 
   Future<Void> close() {

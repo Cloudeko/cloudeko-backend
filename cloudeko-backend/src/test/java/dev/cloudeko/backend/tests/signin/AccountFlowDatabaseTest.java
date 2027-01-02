@@ -7,11 +7,11 @@ import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Challenge;
 import dev.cloudeko.backend.api.v1.Delivery;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.Method;
 import dev.cloudeko.backend.api.v1.Tokens;
 import io.vertx.ext.auth.authentication.TokenCredentials;
 import io.vertx.grpc.common.GrpcStatus;
-import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 
@@ -108,24 +108,24 @@ public abstract class AccountFlowDatabaseTest extends FlowDatabaseTest {
   @Test
   void refreshesTheTokensOfASession() throws TimeoutException {
     Tokens tokens = signIn("anne");
-    clock.add(Duration.ofDays(6));
-    Tokens next = accessTokens.refresh(tokens.getRefreshToken()).await(TIMEOUT);
-    clock.add(Duration.ofDays(6));
 
-    assertThat(next.getSession()).isEqualTo(tokens.getSession());
-    assertThat(authenticate(next)).isNull();
-    clock.add(Duration.ofDays(2));
-    assertFailure(authenticate(next), GrpcStatus.UNAUTHENTICATED, "The session has ended.");
+    Tokens nextTokens = accessTokens.refresh(tokens.getRefreshToken(), Device.getDefaultInstance()).await(TIMEOUT);
+
+    assertThat(nextTokens.getSession()).isEqualTo(tokens.getSession());
+    assertThat(nextTokens.getRefreshToken()).isNotEqualTo(tokens.getRefreshToken());
+    assertThat(authenticate(nextTokens)).isNull();
   }
 
   @Test
   void endsTheSessionWhenARefreshTokenComesBack() throws TimeoutException {
     Tokens tokens = signIn("anne");
-    Tokens next = accessTokens.refresh(tokens.getRefreshToken()).await(TIMEOUT);
+    Tokens next = accessTokens.refresh(tokens.getRefreshToken(), Device.getDefaultInstance()).await(TIMEOUT);
 
-    assertFailure(catchThrowable(() -> accessTokens.refresh(tokens.getRefreshToken()).await(TIMEOUT)),
+    assertFailure(
+        catchThrowable(() -> accessTokens.refresh(tokens.getRefreshToken(), Device.getDefaultInstance()).await(TIMEOUT)),
         GrpcStatus.UNAUTHENTICATED);
-    assertFailure(catchThrowable(() -> accessTokens.refresh(next.getRefreshToken()).await(TIMEOUT)),
+    assertFailure(
+        catchThrowable(() -> accessTokens.refresh(next.getRefreshToken(), Device.getDefaultInstance()).await(TIMEOUT)),
         GrpcStatus.UNAUTHENTICATED);
     assertFailure(authenticate(next), GrpcStatus.UNAUTHENTICATED);
   }

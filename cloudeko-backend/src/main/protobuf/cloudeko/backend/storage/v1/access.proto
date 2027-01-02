@@ -27,6 +27,7 @@ message ClientApplicationEntity {
   repeated string scopes = 5;
   bool public = 6;
   google.protobuf.Timestamp create_time = 7 [(cloudeko.schema.v1.column) = {timestamp: {default_now: true}}];
+  bool device_sign_in = 8 [(cloudeko.schema.v1.column) = {boolean: {default_value: false}}];
 }
 
 // The secret of a client application that is not public, in the table `backend_client_secret`.

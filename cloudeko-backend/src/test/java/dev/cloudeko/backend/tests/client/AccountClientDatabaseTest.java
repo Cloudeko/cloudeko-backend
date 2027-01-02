@@ -10,6 +10,7 @@ import com.google.protobuf.Value;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Binding;
 import dev.cloudeko.backend.api.v1.ClientApplication;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.Factor;
 import dev.cloudeko.backend.api.v1.Method;
 import dev.cloudeko.backend.api.v1.Role;
@@ -194,6 +195,26 @@ public abstract class AccountClientDatabaseTest extends ClientDatabaseTest {
 
     assertThat(authentication.flows().start("sign-in").compose(flow -> flow.password("anne@example.com", "battery staple"))
         .await(TIMEOUT).getStatus()).isEqualTo(Status.COMPLETE);
+  }
+
+  @Test
+  void showsWhereAnAccountIsSignedIn() throws TimeoutException {
+    Device laptop = Device.newBuilder().setAddress("192.0.2.1").setUserAgent("Firefox").build();
+    Device phone = Device.newBuilder().setAddress("192.0.2.2").setUserAgent("Chrome").build();
+    AccountReference<User> anne = users.record("anne");
+    Tokens tokens = authentication.flows().start("sign-in").compose(flow -> flow.withDevice(laptop).identify("anne"))
+        .compose(flow -> flow.password(PASSWORD)).map(Flow::getTokens).await(TIMEOUT);
+    Session firstSession = anne.sessions().list().await(TIMEOUT).getFirst();
+
+    assertThat(firstSession.getDevice()).isEqualTo(laptop);
+    Tokens nextTokens = authentication.refresh(tokens.getRefreshToken(), phone).await(TIMEOUT);
+    assertThat(anne.sessions().list().await(TIMEOUT)).singleElement().satisfies(session -> {
+      assertThat(session.getDevice()).isEqualTo(phone);
+      assertThat(session.getLastSeenTime()).isNotEqualTo(firstSession.getLastSeenTime());
+    });
+    authentication.refresh(nextTokens.getRefreshToken()).await(TIMEOUT);
+
+    assertThat(anne.sessions().list().await(TIMEOUT)).extracting(Session::getDevice).containsExactly(phone);
   }
 
   @Test

@@ -1,12 +1,11 @@
 package dev.cloudeko.backend.tests.record;
 
 import dev.cloudeko.backend.access.internal.IamServer;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.impl.AccountAdministrationImpl;
 import dev.cloudeko.backend.account.impl.AccountServiceImpl;
-import dev.cloudeko.backend.account.impl.SessionServiceImpl;
 import dev.cloudeko.backend.account.internal.AccountAdministration;
 import dev.cloudeko.backend.account.internal.AccountService;
-import dev.cloudeko.backend.account.internal.SessionService;
 import dev.cloudeko.backend.collection.impl.CollectionCatalogImpl;
 import dev.cloudeko.backend.collection.internal.MutableCollectionCatalog;
 import dev.cloudeko.backend.database.internal.SqlDatabase;
@@ -37,7 +36,7 @@ public class TestBackend {
 
   public final Database database;
   public final MutableCollectionCatalog catalog;
-  public final SessionService sessions;
+  public final SessionClient sessions;
   public final AccountService accounts;
   public final RecordService records;
   public final PermissionService permissions;
@@ -53,13 +52,13 @@ public class TestBackend {
     database = Database.builder(pool, sqlDatabase.createDriver()).extension(new ProtobufExtension()).clock(clock.withZone(
         ZoneOffset.UTC)).build();
     catalog = new CollectionCatalogImpl(sqlDatabase);
-    sessions = new SessionServiceImpl(vertx, database, iam.getAccountClient(), clock, expiryPeriod);
+    sessions = iam.getSessionClient();
     accounts = new AccountServiceImpl(database, catalog);
-    administration = new AccountAdministrationImpl(iam, accounts, sessions);
+    administration = new AccountAdministrationImpl(iam, accounts);
     permissions = new PermissionServiceImpl(iam.getAccessClient(), database, sqlDatabase, catalog, clock);
     roles = new RoleServiceImpl(vertx, iam, permissions, catalog);
     bindings = new BindingServiceImpl(vertx, iam, permissions, accounts, catalog, database, clock);
-    accessTokens = new AccessTokenServiceImpl(iam.getAccountClient(), accounts, sessions);
+    accessTokens = new AccessTokenServiceImpl(sessions, accounts);
     records = new RecordServiceImpl(vertx, clock, new StoreCatalog(database, sqlDatabase, catalog, permissions, iam
         .getBindingClient(), administration), iam.getAccessClient(), sessions, accessTokens, expiryPeriod);
     triggers = new TriggerServiceImpl(vertx, database, catalog);

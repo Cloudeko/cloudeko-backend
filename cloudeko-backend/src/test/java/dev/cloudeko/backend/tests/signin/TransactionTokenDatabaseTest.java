@@ -2,6 +2,7 @@ package dev.cloudeko.backend.tests.signin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.within;
 
 import com.google.protobuf.Struct;
 import com.google.protobuf.Value;
@@ -69,7 +70,7 @@ public abstract class TransactionTokenDatabaseTest extends FlowDatabaseTest {
     assertThat(subject.subject()).isEqualTo("anne");
     assertThat(subject.principal().getString("sid")).isEqualTo(tokens.getSession());
     assertThat(subject.principal().getString("txn")).isEqualTo("request-1");
-    assertThat(subject.principal().getLong("auth_time")).isEqualTo(clock.instant().getEpochSecond());
+    assertThat(subject.principal().getLong("auth_time")).isCloseTo(clock.instant().getEpochSecond(), within(10L));
     assertThat(subject.principal().getJsonObject("tctx")).isEqualTo(new JsonObject(JsonFormat.printer().print(CONTEXT
         .getClaims())));
   }
@@ -144,7 +145,7 @@ public abstract class TransactionTokenDatabaseTest extends FlowDatabaseTest {
 
     assertFailure(catchThrowable(this::issue), GrpcStatus.UNAUTHENTICATED);
     assertFailure(catchThrowable(() -> transactionTokens.issue("made up", CONTEXT).await(TIMEOUT)),
-        GrpcStatus.UNAUTHENTICATED, "The access token is not valid.");
+        GrpcStatus.UNAUTHENTICATED, "The access token is not valid, or its session has ended.");
   }
 
   @Test

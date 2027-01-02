@@ -4,7 +4,7 @@ import com.google.protobuf.Any;
 import com.google.protobuf.Message;
 import dev.cloudeko.backend.access.internal.AccessClient;
 import dev.cloudeko.backend.access.internal.ResourceName;
-import dev.cloudeko.backend.account.internal.SessionService;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.api.v1.CheckPermissionsRequest;
 import dev.cloudeko.backend.api.v1.ListRecordsRequest;
 import dev.cloudeko.backend.api.v1.ListRecordsResponse;
@@ -44,13 +44,13 @@ public class RecordServiceImpl implements RecordService {
   private final InstantSource clock;
   private final StoreCatalog stores;
   private final AccessClient access;
-  private final SessionService sessions;
+  private final SessionClient sessions;
   private final AccessTokenService accessTokens;
   private final StatusTranslation statuses;
   private final RecordTransaction transaction;
   private Future<Void> expiry = Future.succeededFuture();
 
-  public RecordServiceImpl(Vertx vertx, InstantSource clock, StoreCatalog stores, AccessClient access, SessionService sessions,
+  public RecordServiceImpl(Vertx vertx, InstantSource clock, StoreCatalog stores, AccessClient access, SessionClient sessions,
       AccessTokenService accessTokens, Duration expiryPeriod) {
     this.vertx = vertx;
     this.clock = clock;

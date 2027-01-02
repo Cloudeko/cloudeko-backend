@@ -24,9 +24,14 @@ public interface IamServer {
   BindingClient getBindingClient();
 
   /**
-   * Returns the client for the credentials and the sessions of accounts.
+   * Returns the client for the credentials of accounts.
    */
   AccountClient getAccountClient();
+
+  /**
+   * Returns the client for the sessions of accounts.
+   */
+  SessionClient getSessionClient();
 
   /**
    * Returns the client that checks and changes credentials.

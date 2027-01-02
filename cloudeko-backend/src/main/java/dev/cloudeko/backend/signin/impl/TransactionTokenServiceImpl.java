@@ -55,9 +55,9 @@ public class TransactionTokenServiceImpl implements TransactionTokenService {
       claims.put("scope", context.getScope());
     }
     return accessTokens.getSessionByToken(accessToken).compose(session -> sign(claims
-        .put("sub", session.getAccount())
-        .put("sid", session.getId())
-        .put("auth_time", session.getSignInTime().getEpochSecond())));
+        .put("sub", session.account())
+        .put("sid", session.id())
+        .put("auth_time", session.signInTime().getEpochSecond())));
   }
 
   @Override

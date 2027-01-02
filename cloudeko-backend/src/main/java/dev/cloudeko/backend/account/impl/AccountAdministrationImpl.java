@@ -4,12 +4,12 @@ import dev.cloudeko.backend.access.internal.AccountClient;
 import dev.cloudeko.backend.access.internal.AccountName;
 import dev.cloudeko.backend.access.internal.ExchangeClient;
 import dev.cloudeko.backend.access.internal.IamServer;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.internal.AccountAdministration;
 import dev.cloudeko.backend.account.internal.AccountService;
-import dev.cloudeko.backend.account.internal.Session;
-import dev.cloudeko.backend.account.internal.SessionService;
 import dev.cloudeko.backend.api.v1.Factor;
 import dev.cloudeko.backend.api.v1.Method;
+import dev.cloudeko.backend.api.v1.Session;
 import io.vertx.core.Future;
 import io.vertx.grpc.common.GrpcStatus;
 import io.vertx.grpc.server.StatusException;
@@ -20,13 +20,13 @@ public class AccountAdministrationImpl implements AccountAdministration {
   private final AccountClient client;
   private final ExchangeClient exchanges;
   private final AccountService accounts;
-  private final SessionService sessions;
+  private final SessionClient sessions;
 
-  public AccountAdministrationImpl(IamServer iam, AccountService accounts, SessionService sessions) {
+  public AccountAdministrationImpl(IamServer iam, AccountService accounts) {
     this.client = iam.getAccountClient();
     this.exchanges = iam.getExchangeClient();
     this.accounts = accounts;
-    this.sessions = sessions;
+    this.sessions = iam.getSessionClient();
   }
 
   @Override
@@ -47,9 +47,7 @@ public class AccountAdministrationImpl implements AccountAdministration {
 
   @Override
   public Future<Void> setPassword(String account, String password) {
-    return accounts.get(account)
-        .compose(_ -> exchanges.setPassword(new AccountName(account), password))
-        .compose(_ -> sessions.endByAccount(account));
+    return accounts.get(account).compose(_ -> exchanges.setPassword(new AccountName(account), password));
   }
 
   @Override

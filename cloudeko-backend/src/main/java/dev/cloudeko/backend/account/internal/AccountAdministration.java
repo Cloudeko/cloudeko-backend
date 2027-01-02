@@ -1,6 +1,7 @@
 package dev.cloudeko.backend.account.internal;
 
 import dev.cloudeko.backend.api.v1.Factor;
+import dev.cloudeko.backend.api.v1.Session;
 import io.vertx.core.Future;
 
 import java.util.List;

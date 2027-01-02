@@ -17,9 +17,8 @@ public class Migrator {
 
   static final List<Migration> MIGRATIONS = List.of(
       new Migration("openfga", "cloudeko/openfga/migration", "20261217081636"),
-      new Migration("iam", "cloudeko/iam/migration", "20261217081818"),
-      new Migration("iam", "cloudeko/iam/migration", "20261228082942"),
-      new Migration("backend", "dev/cloudeko/backend/migrations", "20261228084115"));
+      new Migration("iam", "cloudeko/iam/migration", "20261230194745"),
+      new Migration("backend", "dev/cloudeko/backend/migrations", "20261230160306"));
 
   private final Vertx vertx;
   private final Pool pool;

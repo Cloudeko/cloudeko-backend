@@ -1,6 +1,7 @@
 package dev.cloudeko.backend.access.internal;
 
 import com.google.protobuf.Message;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.iam.authentication.v1.Exchange;
 import io.vertx.core.Future;
 
@@ -48,11 +49,12 @@ public interface ExchangeClient {
   Future<Exchange> startRecovery(AccountName account);
 
   /**
-   * Sends a credential to an exchange and returns the exchange at its next step. It fails with
+   * Sends a credential to an exchange and returns the exchange at its next step. The session that the last step of a
+   * sign-in creates keeps the device. It fails with
    * {@code PERMISSION_DENIED} when the credential is wrong, and with {@code ABORTED} when the exchange has another
    * revision.
    */
-  Future<Exchange> continueExchange(String exchange, long revision, Message answer);
+  Future<Exchange> continueExchange(String exchange, long revision, Message answer, Device device);
 
   /**
    * Checks that a new password has 8 to 128 characters, and throws a {@code StatusException} with

@@ -1,7 +1,9 @@
 package dev.cloudeko.backend.examples;
 
+import com.google.protobuf.util.Timestamps;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.ClientApplication;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.Tokens;
 import dev.cloudeko.backend.api.v1.TransactionContext;
 import dev.cloudeko.backend.api.v1.TransactionToken;
@@ -12,6 +14,7 @@ import dev.cloudeko.backend.client.Flow;
 import dev.cloudeko.backend.examples.v1.User;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
+import java.util.List;
 
 public class SignInExamples {
 
@@ -30,8 +33,9 @@ public class SignInExamples {
         .map(Flow::getTokens);
   }
 
-  public Future<Flow> submit(String flowId, JsonObject form) {
-    return connection.authentication().flow(flowId).get().compose(flow -> switch (flow.getStatus()) {
+  public Future<Flow> submit(String flowId, JsonObject form, Device device) {
+    return connection.authentication().flow(flowId).get().map(flow -> flow.withDevice(device)).compose(flow -> switch (flow
+        .getStatus()) {
       case NEEDS_FIRST_FACTOR -> flow.password(form.getString("username"), form.getString("password"));
       case NEEDS_SECOND_FACTOR -> flow.totp(form.getString("code"));
       case NEEDS_NEW_PASSWORD -> flow.newPassword(form.getString("password"));
@@ -58,6 +62,14 @@ public class SignInExamples {
         .compose(_ -> backend.access().binding("administrator", "administrator").create());
   }
 
+  public Future<List<String>> describeSessions(String token, String account) {
+    return connection.asSubject(token).accounts(User.getDefaultInstance()).record(account).sessions().list()
+        .map(sessions -> sessions.stream()
+            .map(session -> session.getDevice().getUserAgent() + " at " + session.getDevice().getAddress() + ", last seen "
+                + Timestamps.toString(session.getLastSeenTime()))
+            .toList());
+  }
+
   public Future<Void> signOutEverywhere(String token, String account) {
     return connection.asSubject(token).accounts(User.getDefaultInstance()).record(account).sessions().end();
   }
@@ -72,6 +84,17 @@ public class SignInExamples {
 
   public Future<Void> makeAdministrator(String token, String account) {
     return connection.asSubject(token).access().binding("administrator", account).create();
+  }
+
+  public Future<Void> addCommandLineTool(String token) {
+    ClientApplication plant = ClientApplication.newBuilder()
+        .setId("plant")
+        .setDisplayName("Plant command line")
+        .setPublic(true)
+        .setDeviceSignIn(true)
+        .addScopes("openid")
+        .build();
+    return connection.asSubject(token).clientApplications().create(plant).save().mapEmpty();
   }
 
   public Future<String> addGrafana(String token) {

@@ -5,10 +5,10 @@ import io.vertx.core.Future;
 import java.util.Optional;
 
 /**
- * Signs people in for client applications.
+ * Signs people in to client applications.
  *
  * <p>
- * The client application sends the browser with an {@link SignInRequest}. The sign-in has three steps:
+ * A {@link SignInRequest} describes who requested the sign-in. The sign-in has three steps:
  *
  * <ol>
  * <li>{@link #start} creates a flow for the request, and the browser opens the login page with it.
@@ -34,8 +34,9 @@ public interface SignInService {
   Future<Optional<String>> findFlow(String providerState);
 
   /**
-   * Completes a sign-in. This works once for each completion code. Returns an empty optional when one of the secrets
-   * is wrong, the flow has expired, the session has ended, or the account is disabled.
+   * Completes a sign-in. This works once for each completion code. When the request came from a device, the device can
+   * then get its tokens. Returns an empty optional when one of the secrets is wrong, the flow or the code of the device
+   * has expired, the session has ended, or the account is disabled.
    */
   Future<Optional<SignIn>> complete(String flow, Secret browserSecret, Secret completionCode);
 }

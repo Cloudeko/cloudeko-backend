@@ -1,4 +1,4 @@
-CREATE TABLE "backend_client_application" ("id" varchar(63) NOT NULL, "etag" varchar(22) NOT NULL, "display_name" varchar(200) NOT NULL, "redirect_urls" jsonb, "scopes" jsonb, "public" boolean NOT NULL, "create_time" timestamptz DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "pk_backend_client_application" PRIMARY KEY ("id"));
+CREATE TABLE "backend_client_application" ("id" varchar(63) NOT NULL, "etag" varchar(22) NOT NULL, "display_name" varchar(200) NOT NULL, "redirect_urls" jsonb, "scopes" jsonb, "public" boolean NOT NULL, "create_time" timestamptz DEFAULT CURRENT_TIMESTAMP, "device_sign_in" boolean NOT NULL DEFAULT false, CONSTRAINT "pk_backend_client_application" PRIMARY KEY ("id"));
 
 COMMENT ON TABLE "backend_client_application" IS 'A client application, in the table `backend_client_application`. The field numbers are the ones of
 `cloudeko.backend.v1.ClientApplication`.';
@@ -42,19 +42,7 @@ COMMENT ON COLUMN "backend_event"."after" IS 'The record after the write. Not se
 
 COMMENT ON COLUMN "backend_event"."account" IS 'The id of the account that made the write. Empty when a service made it or when the record expired.';
 
-CREATE TABLE "backend_session" ("id" varchar(100) NOT NULL, "account" varchar(63) NOT NULL, "sign_in_time" timestamptz, "expire_time" timestamptz, "cookie_hash" bytea, CONSTRAINT "pk_backend_session" PRIMARY KEY ("id"));
-
-CREATE INDEX "ix_backend_session_account" ON "backend_session" ("account");
-
-CREATE INDEX "ix_backend_session_expire_time" ON "backend_session" ("expire_time");
-
-CREATE INDEX "ix_backend_session_cookie_hash" ON "backend_session" ("cookie_hash");
-
-COMMENT ON TABLE "backend_session" IS 'The details of a session that Cloudeko IAM does not store, in the table `backend_session`.';
-
-COMMENT ON COLUMN "backend_session"."cookie_hash" IS 'The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application.';
-
-CREATE TABLE "backend_flow" ("id" varchar(43) NOT NULL, "definition" varchar(63) NOT NULL, "exchange" varchar(100) NOT NULL, "exchange_revision" bigint NOT NULL, "provider_exchange" varchar(100) NOT NULL, "provider_state_hash" bytea, "account" varchar(63) NOT NULL, "revision" bigint NOT NULL, "failure_count" integer NOT NULL, "status" varchar(30) NOT NULL, "encrypted_challenges" bytea NOT NULL, "expire_time" timestamptz, "client" varchar(63) NOT NULL, "redirect_url" text NOT NULL, "scope" text NOT NULL, "state" text NOT NULL, "nonce" text NOT NULL, "code_challenge" varchar(43) NOT NULL, "cookie_hash" bytea, "completion_code_hash" bytea, "session" varchar(100) NOT NULL, CONSTRAINT "pk_backend_flow" PRIMARY KEY ("id"));
+CREATE TABLE "backend_flow" ("id" varchar(43) NOT NULL, "definition" varchar(63) NOT NULL, "exchange" varchar(100) NOT NULL, "exchange_revision" bigint NOT NULL, "provider_exchange" varchar(100) NOT NULL, "provider_state_hash" bytea, "account" varchar(63) NOT NULL, "revision" bigint NOT NULL, "failure_count" integer NOT NULL, "status" varchar(30) NOT NULL, "encrypted_challenges" bytea NOT NULL, "expire_time" timestamptz, "client" varchar(63) NOT NULL, "redirect_url" text NOT NULL, "scope" text NOT NULL, "state" text NOT NULL, "nonce" text NOT NULL, "code_challenge" varchar(43) NOT NULL, "cookie_hash" bytea, "completion_code_hash" bytea, "session" varchar(100) NOT NULL, "user_code" varchar(9) NOT NULL DEFAULT '', "encrypted_refresh_token" bytea, CONSTRAINT "pk_backend_flow" PRIMARY KEY ("id"));
 
 CREATE INDEX "ix_backend_flow_expire_time" ON "backend_flow" ("expire_time");
 
@@ -84,6 +72,11 @@ the flow is complete.';
 
 COMMENT ON COLUMN "backend_flow"."session" IS 'The id of the session that the completed flow created.';
 
+COMMENT ON COLUMN "backend_flow"."user_code" IS 'The code of the device that the person signs in to. Empty when the sign-in is not for a device without a browser.';
+
+COMMENT ON COLUMN "backend_flow"."encrypted_refresh_token" IS 'The refresh token of the session, encrypted with the root key, until the browser returns with the completion code.
+Only a sign-in with a `user_code` has it.';
+
 CREATE TABLE "backend_authorization_code" ("code_hash" bytea NOT NULL, "client" varchar(63) NOT NULL, "account" varchar(63) NOT NULL, "session" varchar(100) NOT NULL, "redirect_url" text NOT NULL, "scope" text NOT NULL, "nonce" text NOT NULL, "code_challenge" varchar(43) NOT NULL, "expire_time" timestamptz, "redeemed" boolean NOT NULL, CONSTRAINT "pk_backend_authorization_code" PRIMARY KEY ("code_hash"));
 
 CREATE INDEX "ix_backend_authorization_code_expire_time" ON "backend_authorization_code" ("expire_time");
@@ -95,5 +88,20 @@ COMMENT ON COLUMN "backend_authorization_code"."code_hash" IS 'The SHA-256 hash 
 COMMENT ON COLUMN "backend_authorization_code"."expire_time" IS 'The time at which the code expires, or after its use, the time at which the access token expires.';
 
 COMMENT ON COLUMN "backend_authorization_code"."redeemed" IS 'Whether the code was used. The access token of the code is valid while this entity exists.';
+
+CREATE TABLE "backend_device_authorization" ("device_code_hash" bytea NOT NULL, "user_code" varchar(9) NOT NULL, "client" varchar(63) NOT NULL, "scope" text NOT NULL, "expire_time" timestamptz, "session" varchar(100) NOT NULL, "encrypted_refresh_token" bytea, CONSTRAINT "pk_backend_device_authorization" PRIMARY KEY ("device_code_hash"));
+
+CREATE UNIQUE INDEX "ux_backend_device_authorization_user_code" ON "backend_device_authorization" ("user_code");
+
+CREATE INDEX "ix_backend_device_authorization_expire_time" ON "backend_device_authorization" ("expire_time");
+
+COMMENT ON TABLE "backend_device_authorization" IS 'A sign-in that a device without a browser has requested, in the table `backend_device_authorization`.';
+
+COMMENT ON COLUMN "backend_device_authorization"."device_code_hash" IS 'The SHA-256 hash of the code with which the device asks for its tokens.';
+
+COMMENT ON COLUMN "backend_device_authorization"."user_code" IS 'The code that the device shows to the person, such as `WDJB-MJHT`.';
+
+COMMENT ON COLUMN "backend_device_authorization"."session" IS 'The id of the session that the person created, and its refresh token, encrypted with the root key. Empty until the
+person has signed in.';
 
 ALTER TABLE "backend_client_secret" ADD CONSTRAINT "fk_backend_client_secret_client_application" FOREIGN KEY ("client_application") REFERENCES "backend_client_application" ("id");

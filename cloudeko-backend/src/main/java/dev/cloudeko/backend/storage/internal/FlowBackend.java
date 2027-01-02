@@ -33,7 +33,8 @@ public record FlowBackend(Database database) implements Backend<FlowEntity, Stri
       Instant time) {
     Filter condition = Filter.and(Filter.eq("id", id), Filter.eq("cookie_hash", cookieHash), Filter.eq("completion_code_hash",
         codeHash), Filter.gt("expire_time", time));
-    return first(query().where(condition)).compose(flow -> execute(update().unset("completion_code_hash").where(condition)).map(
-        count -> count == 1 ? flow : Optional.empty()));
+    return first(query().where(condition)).compose(flow -> execute(update().unset("completion_code_hash").unset(
+        "encrypted_refresh_token").where(condition)).map(
+            count -> count == 1 ? flow : Optional.empty()));
   }
 }

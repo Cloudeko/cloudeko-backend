@@ -4,6 +4,7 @@ import com.google.protobuf.Any;
 import com.google.protobuf.Message;
 import dev.cloudeko.backend.access.internal.AccountName;
 import dev.cloudeko.backend.access.internal.ExchangeClient;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.iam.authentication.v1.AuthenticationGrpcClient;
 import dev.cloudeko.iam.authentication.v1.ContinueExchangeRequest;
 import dev.cloudeko.iam.authentication.v1.Exchange;
@@ -59,12 +60,13 @@ class ExchangeClientImpl extends IamClient implements ExchangeClient {
   }
 
   @Override
-  public Future<Exchange> continueExchange(String exchange, long revision, Message answer) {
+  public Future<Exchange> continueExchange(String exchange, long revision, Message answer, Device device) {
     ContinueExchangeRequest request = ContinueExchangeRequest.newBuilder()
         .setExchange(exchange)
         .setRevision(revision)
         .setRequestId(UUID.randomUUID().toString())
         .setAnswer(Any.pack(answer))
+        .putAllSessionLabels(toLabels(device))
         .build();
     return authentication.continueExchange(request).recover(failure -> Future.failedFuture(
         failure instanceof InvalidStatusException invalid ? toException(invalid) : failure));
@@ -84,7 +86,7 @@ class ExchangeClientImpl extends IamClient implements ExchangeClient {
     checkPasswordLength(password);
     PasswordAnswer answer = PasswordAnswer.newBuilder().setPassword(password).build();
     return startWithSubject(SET_PASSWORD, account).compose(exchange -> continueExchange(exchange.getName(), exchange
-        .getRevision(), answer)).mapEmpty();
+        .getRevision(), answer, Device.getDefaultInstance())).mapEmpty();
   }
 
   private Throwable toException(InvalidStatusException failure) {

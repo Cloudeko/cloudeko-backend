@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Binding;
+import dev.cloudeko.backend.api.v1.ClientApplication;
 import dev.cloudeko.backend.api.v1.Tokens;
 import dev.cloudeko.backend.client.Access;
 import dev.cloudeko.backend.client.BackendClient;
@@ -24,12 +25,14 @@ import dev.cloudeko.backend.examples.v1.Alarm;
 import dev.cloudeko.backend.examples.v1.Project;
 import dev.cloudeko.backend.examples.v1.User;
 import io.netty.handler.codec.http.QueryStringDecoder;
+import io.netty.handler.codec.http.QueryStringEncoder;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.RequestOptions;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
@@ -95,6 +98,24 @@ class NativeBinaryIT {
         HttpClientResponse::body).map(Buffer::toJsonObject).await(TIMEOUT);
   }
 
+  private HttpClientResponse sendInBrowser(HttpMethod method, String url, String cookie, String body) throws TimeoutException {
+    RequestOptions options = new RequestOptions().setMethod(method).setAbsoluteURI(url).putHeader("Cookie", cookie)
+        .putHeader("Content-Type", "application/x-www-form-urlencoded");
+    HttpClientResponse response = http.request(options).compose(request -> request.send(body)).compose(
+        reply -> reply.body().map(reply)).await(TIMEOUT);
+    assertThat(response.statusCode()).isLessThan(400);
+    return response;
+  }
+
+  private JsonObject post(String url, Map<String, String> form) throws TimeoutException {
+    QueryStringEncoder body = new QueryStringEncoder("");
+    form.forEach(body::addParam);
+    RequestOptions options = new RequestOptions().setMethod(HttpMethod.POST).setAbsoluteURI(url).putHeader("Content-Type",
+        "application/x-www-form-urlencoded");
+    return http.request(options).compose(request -> request.send(body.toString().substring(1))).compose(
+        HttpClientResponse::body).map(Buffer::toJsonObject).await(TIMEOUT);
+  }
+
   @Test
   void exitsWithTwoWithoutArguments() throws Exception {
     process = launch(List.of(), Map.of());
@@ -148,6 +169,38 @@ class NativeBinaryIT {
     assertThat(pump.getDouble("pressure")).isEqualTo(4);
     assertThat(pump.getString("site")).isEqualTo("north");
     assertThat(pump.getJsonObject("labels")).isEqualTo(new JsonObject().put("hall", 3));
+  }
+
+  @Test
+  void signsInACommandLineTool() throws Exception {
+    Installation installation = new Installation(folder);
+    String issuer = start(installation).getJsonObject("identity").getString("issuer");
+    BackendConnection connection = BackendClient
+        .create(vertx, new BackendClientOptions().setSocket(installation.getSocket().toString()))
+        .connect("plant").await(TIMEOUT);
+    ServiceBackend backend = connection.asService();
+    backend.collections().save(User.getDefaultInstance()).await(TIMEOUT);
+    backend.accounts(User.getDefaultInstance()).create(User.newBuilder().setId("anne").setUsername("anne").build(),
+        "correct horse").save().await(TIMEOUT);
+    backend.role("reader").setPermissions("users.get").await(TIMEOUT);
+    backend.access().binding("reader", "anne").create().await(TIMEOUT);
+    backend.clientApplications().create(ClientApplication.newBuilder().setId("plant").setPublic(true).setDeviceSignIn(true)
+        .addScopes("openid").build()).save().await(TIMEOUT);
+
+    JsonObject codes = post(issuer + "/oauth2/device_authorization", Map.of("client_id", "plant", "scope", "openid"));
+    HttpClientResponse page = sendInBrowser(HttpMethod.GET, codes.getString("verification_uri_complete"), "", "");
+    HttpClientResponse confirmation = sendInBrowser(HttpMethod.POST, codes.getString("verification_uri"), page.getHeader(
+        "Set-Cookie"), "user_code=" + codes.getString("user_code"));
+    String flowId = new QueryStringDecoder(confirmation.getHeader("Location")).parameters().get("flow").getFirst();
+    Flow flow = connection.authentication().flow(flowId).get().compose(newFlow -> newFlow.password("anne",
+        "correct horse")).await(TIMEOUT);
+    sendInBrowser(HttpMethod.GET, flow.getRedirectUrl(), confirmation.getHeader("Set-Cookie"), "");
+    JsonObject tokens = post(issuer + "/oauth2/token", Map.of("client_id", "plant", "device_code", codes.getString(
+        "device_code"), "grant_type", "urn:ietf:params:oauth:grant-type:device_code"));
+
+    assertThat(tokens.getString("id_token")).isNotEmpty();
+    assertThat(connection.asSubject(tokens.getString("access_token")).accounts(User.getDefaultInstance()).record("anne")
+        .get().await(TIMEOUT).getUsername()).isEqualTo("anne");
   }
 
   @Test

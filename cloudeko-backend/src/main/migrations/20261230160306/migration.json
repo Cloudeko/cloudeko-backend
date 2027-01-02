@@ -1,8 +1,8 @@
 {
-  "version" : "20261228084115",
+  "version" : "20261230160306",
   "name" : "create_backend_client_application_and_6_more",
-  "to" : "cc181cb7bdb49089",
-  "created" : "2026-12-28T08:41:15.273737341Z",
+  "to" : "d74ea4115134df4c",
+  "created" : "2026-12-30T16:03:06.792505336Z",
   "changes" : [ {
     "change" : "create_table",
     "definition" : {
@@ -83,6 +83,18 @@
         },
         "attributes" : [ {
           "kind" : "default_now"
+        } ]
+      }, {
+        "id" : "8",
+        "name" : "device_sign_in",
+        "type" : {
+          "kind" : "boolean"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "default",
+          "value" : "false"
         } ]
       } ],
       "attributes" : [ {
@@ -444,95 +456,6 @@
   }, {
     "change" : "create_table",
     "definition" : {
-      "id" : "cloudeko.backend.storage.SessionEntity",
-      "name" : "backend_session",
-      "columns" : [ {
-        "id" : "1",
-        "name" : "id",
-        "type" : {
-          "kind" : "text",
-          "length" : 100
-        },
-        "attributes" : [ {
-          "kind" : "not_null"
-        }, {
-          "kind" : "collation",
-          "dialect" : "mariadb",
-          "name" : "utf8mb4_bin"
-        }, {
-          "kind" : "collation",
-          "dialect" : "sqlserver",
-          "name" : "Latin1_General_100_BIN2"
-        } ]
-      }, {
-        "id" : "2",
-        "name" : "account",
-        "type" : {
-          "kind" : "text",
-          "length" : 63
-        },
-        "attributes" : [ {
-          "kind" : "not_null"
-        }, {
-          "kind" : "collation",
-          "dialect" : "mariadb",
-          "name" : "utf8mb4_bin"
-        }, {
-          "kind" : "collation",
-          "dialect" : "sqlserver",
-          "name" : "Latin1_General_100_BIN2"
-        } ]
-      }, {
-        "id" : "3",
-        "name" : "sign_in_time",
-        "type" : {
-          "kind" : "timestamp"
-        }
-      }, {
-        "id" : "4",
-        "name" : "expire_time",
-        "type" : {
-          "kind" : "timestamp"
-        }
-      }, {
-        "id" : "5",
-        "name" : "cookie_hash",
-        "type" : {
-          "kind" : "bytes",
-          "length" : 32
-        },
-        "attributes" : [ {
-          "kind" : "comment",
-          "text" : "The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application."
-        } ]
-      } ],
-      "attributes" : [ {
-        "kind" : "primary_key",
-        "name" : "pk_backend_session",
-        "columns" : [ "id" ]
-      }, {
-        "kind" : "index",
-        "name" : "ix_backend_session_account",
-        "columns" : [ "account" ],
-        "unique" : false
-      }, {
-        "kind" : "index",
-        "name" : "ix_backend_session_expire_time",
-        "columns" : [ "expire_time" ],
-        "unique" : false
-      }, {
-        "kind" : "index",
-        "name" : "ix_backend_session_cookie_hash",
-        "columns" : [ "cookie_hash" ],
-        "unique" : false
-      }, {
-        "kind" : "comment",
-        "text" : "The details of a session that Cloudeko IAM does not store, in the table `backend_session`."
-      } ]
-    }
-  }, {
-    "change" : "create_table",
-    "definition" : {
       "id" : "cloudeko.backend.storage.FlowEntity",
       "name" : "backend_flow",
       "columns" : [ {
@@ -831,6 +754,40 @@
           "kind" : "comment",
           "text" : "The id of the session that the completed flow created."
         } ]
+      }, {
+        "id" : "22",
+        "name" : "user_code",
+        "type" : {
+          "kind" : "text",
+          "length" : 9
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "default",
+          "value" : ""
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The code of the device that the person signs in to. Empty when the sign-in is not for a device without a browser."
+        } ]
+      }, {
+        "id" : "23",
+        "name" : "encrypted_refresh_token",
+        "type" : {
+          "kind" : "bytes"
+        },
+        "attributes" : [ {
+          "kind" : "comment",
+          "text" : "The refresh token of the session, encrypted with the root key, until the browser returns with the completion code.\nOnly a sign-in with a `user_code` has it."
+        } ]
       } ],
       "attributes" : [ {
         "kind" : "primary_key",
@@ -998,6 +955,125 @@
       }, {
         "kind" : "comment",
         "text" : "A code that a client application can exchange for tokens once, in the table `backend_authorization_code`."
+      } ]
+    }
+  }, {
+    "change" : "create_table",
+    "definition" : {
+      "id" : "cloudeko.backend.storage.DeviceAuthorizationEntity",
+      "name" : "backend_device_authorization",
+      "columns" : [ {
+        "id" : "1",
+        "name" : "device_code_hash",
+        "type" : {
+          "kind" : "bytes",
+          "length" : 32
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "comment",
+          "text" : "The SHA-256 hash of the code with which the device asks for its tokens."
+        } ]
+      }, {
+        "id" : "2",
+        "name" : "user_code",
+        "type" : {
+          "kind" : "text",
+          "length" : 9
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The code that the device shows to the person, such as `WDJB-MJHT`."
+        } ]
+      }, {
+        "id" : "3",
+        "name" : "client",
+        "type" : {
+          "kind" : "text",
+          "length" : 63
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        } ]
+      }, {
+        "id" : "4",
+        "name" : "scope",
+        "type" : {
+          "kind" : "text"
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        } ]
+      }, {
+        "id" : "5",
+        "name" : "expire_time",
+        "type" : {
+          "kind" : "timestamp"
+        }
+      }, {
+        "id" : "6",
+        "name" : "session",
+        "type" : {
+          "kind" : "text",
+          "length" : 100
+        },
+        "attributes" : [ {
+          "kind" : "not_null"
+        }, {
+          "kind" : "collation",
+          "dialect" : "mariadb",
+          "name" : "utf8mb4_bin"
+        }, {
+          "kind" : "collation",
+          "dialect" : "sqlserver",
+          "name" : "Latin1_General_100_BIN2"
+        }, {
+          "kind" : "comment",
+          "text" : "The id of the session that the person created, and its refresh token, encrypted with the root key. Empty until the\nperson has signed in."
+        } ]
+      }, {
+        "id" : "7",
+        "name" : "encrypted_refresh_token",
+        "type" : {
+          "kind" : "bytes"
+        }
+      } ],
+      "attributes" : [ {
+        "kind" : "primary_key",
+        "name" : "pk_backend_device_authorization",
+        "columns" : [ "device_code_hash" ]
+      }, {
+        "kind" : "index",
+        "name" : "ux_backend_device_authorization_user_code",
+        "columns" : [ "user_code" ],
+        "unique" : true
+      }, {
+        "kind" : "index",
+        "name" : "ix_backend_device_authorization_expire_time",
+        "columns" : [ "expire_time" ],
+        "unique" : false
+      }, {
+        "kind" : "comment",
+        "text" : "A sign-in that a device without a browser has requested, in the table `backend_device_authorization`."
       } ]
     }
   }, {

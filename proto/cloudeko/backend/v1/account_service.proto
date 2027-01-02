@@ -85,6 +85,14 @@ message Session {
   google.protobuf.Timestamp create_time = 3;
   // The time at which the session ends if its tokens are not refreshed before.
   google.protobuf.Timestamp expire_time = 4;
+  // The time at which the tokens of the session were last refreshed, or the time of the sign-in before the first
+  // refresh. The backend updates it at most once a minute.
+  google.protobuf.Timestamp last_seen_time = 5;
+  // The device that the person uses. Not set when no request described it.
+  Device device = 6;
+  // The id of the client application on a device without a browser, such as a command-line tool, that the person signed
+  // in to. Empty for every other session.
+  string client = 7;
 }
 
 // The request of `EndSession`.

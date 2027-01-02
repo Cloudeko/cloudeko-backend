@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 import com.google.protobuf.Any;
 import com.google.protobuf.Message;
 import com.google.protobuf.util.Timestamps;
+import dev.cloudeko.backend.access.internal.AccountName;
 import dev.cloudeko.backend.api.v1.ClientApplication;
 import dev.cloudeko.backend.api.v1.WatchRecordsResponse;
 import dev.cloudeko.backend.api.v1.WatchRecordsResponse.ChangeCase;
@@ -21,6 +22,8 @@ import dev.cloudeko.backend.examples.v1.Project;
 import dev.cloudeko.backend.examples.v1.Secret;
 import dev.cloudeko.backend.examples.v1.User;
 import dev.cloudeko.backend.tests.example.PlantDescriptors;
+import dev.cloudeko.backend.tests.signin.FlowDatabaseTest;
+import io.vertx.ext.auth.authentication.TokenCredentials;
 import io.vertx.grpc.common.GrpcStatus;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -31,7 +34,7 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-public abstract class WatchDatabaseTest extends RecordDatabaseTest {
+public abstract class WatchDatabaseTest extends FlowDatabaseTest {
 
   @Override
   protected TestBackend createBackend() {
@@ -50,6 +53,10 @@ public abstract class WatchDatabaseTest extends RecordDatabaseTest {
   private CollectionStream<WatchRecordsResponse> watch(io.vertx.ext.auth.User user, Message prototype, String filter)
       throws TimeoutException {
     return onContext(() -> records.watch(user, createQuery(prototype, filter)).handler(messages::add));
+  }
+
+  private io.vertx.ext.auth.User signInAsAnne() throws TimeoutException {
+    return accessTokens.authenticate(new TokenCredentials(signIn("anne").getAccessToken())).await(TIMEOUT);
   }
 
   private List<WatchRecordsResponse> listChanges() {
@@ -215,8 +222,7 @@ public abstract class WatchDatabaseTest extends RecordDatabaseTest {
 
   @Test
   void followsTheRolesOfAnAccount() throws TimeoutException {
-    io.vertx.ext.auth.User anne = createAccount("anne");
-    sessions.create("anne", "session").await(TIMEOUT);
+    io.vertx.ext.auth.User anne = signInAsAnne();
     createRole("viewer", "alarms.get");
     write(ALARM_SERVICE, createAlarm("a2", "orders"));
     createBinding("viewer", "anne", "ledger");
@@ -234,8 +240,7 @@ public abstract class WatchDatabaseTest extends RecordDatabaseTest {
 
   @Test
   void endsWithTheSessionOfItsAccount() throws TimeoutException {
-    io.vertx.ext.auth.User anne = createAccount("anne");
-    sessions.create("anne", "session").await(TIMEOUT);
+    io.vertx.ext.auth.User anne = signInAsAnne();
     createRole("viewer", "alarms.get");
     createBinding("viewer", "anne", "");
     CollectionStream<?> watch = watch(anne, Alarm.getDefaultInstance(), "");
@@ -263,23 +268,35 @@ public abstract class WatchDatabaseTest extends RecordDatabaseTest {
   }
 
   @Test
-  void endsWhenTheSessionOfItsAccountExpires() throws TimeoutException {
-    io.vertx.ext.auth.User anne = createAccount("anne");
-    sessions.create("anne", "session").await(TIMEOUT);
+  void endsWhenItsAccountGetsANewPassword() throws TimeoutException {
+    io.vertx.ext.auth.User anne = signInAsAnne();
     createRole("viewer", "alarms.get");
     createBinding("viewer", "anne", "");
     CollectionStream<?> watch = watch(anne, Alarm.getDefaultInstance(), "");
     awaitChanges("+a1");
 
-    clock.add(Duration.ofDays(365));
+    iam.getExchangeClient().setPassword(new AccountName("anne"), "battery staple").await(TIMEOUT);
+
+    assertFailure(getFailure(watch), GrpcStatus.UNAUTHENTICATED);
+  }
+
+  @Test
+  void endsWhenTheSessionOfItsAccountExpires() throws TimeoutException {
+    io.vertx.ext.auth.User anne = signInAsAnne();
+    createRole("viewer", "alarms.get");
+    createBinding("viewer", "anne", "");
+    CollectionStream<?> watch = watch(anne, Alarm.getDefaultInstance(), "");
+    awaitChanges("+a1");
+
+    pool.query("UPDATE iam_session SET idle_expire_time = create_time").execute().await(TIMEOUT);
+    iam.getIam().purge().await(TIMEOUT);
 
     assertFailure(getFailure(watch), GrpcStatus.UNAUTHENTICATED);
   }
 
   @Test
   void refusesAnAccountWithoutAPermission() throws TimeoutException {
-    io.vertx.ext.auth.User anne = createAccount("anne");
-    sessions.create("anne", "session").await(TIMEOUT);
+    io.vertx.ext.auth.User anne = signInAsAnne();
 
     CollectionStream<?> watch = watch(anne, ClientApplication.getDefaultInstance(), "");
 

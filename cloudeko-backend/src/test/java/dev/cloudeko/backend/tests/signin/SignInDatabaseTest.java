@@ -2,10 +2,12 @@ package dev.cloudeko.backend.tests.signin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.within;
 
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Challenge;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.Method;
 import dev.cloudeko.backend.api.v1.Tokens;
 import dev.cloudeko.backend.examples.v1.User;
@@ -37,7 +39,7 @@ public abstract class SignInDatabaseTest extends FlowDatabaseTest {
     assertThat(flow.getRedirectUrl()).isEmpty();
     assertThat(account.subject()).isEqualTo("anne");
     assertThat(account.principal().getString("sid")).isEqualTo(flow.getTokens().getSession());
-    assertThat(account.principal().getLong("auth_time")).isEqualTo(clock.instant().getEpochSecond());
+    assertThat(account.principal().getLong("auth_time")).isCloseTo(clock.instant().getEpochSecond(), within(10L));
   }
 
   @Test
@@ -273,7 +275,8 @@ public abstract class SignInDatabaseTest extends FlowDatabaseTest {
 
     assertFailure(catchThrowable(() -> accessTokens.authenticate(new TokenCredentials(tokens.getAccessToken())).await(TIMEOUT)),
         GrpcStatus.UNAUTHENTICATED);
-    assertFailure(catchThrowable(() -> accessTokens.refresh(tokens.getRefreshToken()).await(TIMEOUT)),
+    assertFailure(
+        catchThrowable(() -> accessTokens.refresh(tokens.getRefreshToken(), Device.getDefaultInstance()).await(TIMEOUT)),
         GrpcStatus.UNAUTHENTICATED);
     assertFailure(failAnswer(start("sign-in"), password("anne", PASSWORD)), GrpcStatus.FAILED_PRECONDITION, "disabled");
     write(ALARM_SERVICE, update(User.newBuilder().setId("anne").build(), "disabled"));

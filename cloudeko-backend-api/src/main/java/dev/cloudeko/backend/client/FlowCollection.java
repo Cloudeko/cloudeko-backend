@@ -1,6 +1,7 @@
 package dev.cloudeko.backend.client;
 
 import dev.cloudeko.backend.api.v1.AuthenticationServiceGrpcClient;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.StartFlowRequest;
 import io.vertx.core.Future;
 
@@ -45,6 +46,6 @@ public class FlowCollection {
    */
   public Future<Flow> start(String definition, String accessToken) {
     return backend.send(AuthenticationServiceGrpcClient.StartFlow, StartFlowRequest.newBuilder().setDefinition(definition)
-        .setAccessToken(accessToken).build()).map(flow -> new Flow(backend, flow, accessToken));
+        .setAccessToken(accessToken).build()).map(flow -> new Flow(backend, flow, accessToken, Device.getDefaultInstance()));
   }
 }

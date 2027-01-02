@@ -6,6 +6,7 @@ import dev.cloudeko.backend.api.v1.Challenge;
 import dev.cloudeko.backend.api.v1.CodeAnswer;
 import dev.cloudeko.backend.api.v1.ContinueFlowRequest;
 import dev.cloudeko.backend.api.v1.Delivery;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.IdentifierAnswer;
 import dev.cloudeko.backend.api.v1.PasskeyAnswer;
 import dev.cloudeko.backend.api.v1.PasswordAnswer;
@@ -14,6 +15,7 @@ import dev.cloudeko.backend.api.v1.Tokens;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A sign-in that is in progress.
@@ -71,11 +73,13 @@ public class Flow {
   private final Backend backend;
   private final AuthenticationFlow flow;
   private final String accessToken;
+  private final Device device;
 
-  Flow(Backend backend, AuthenticationFlow flow, String accessToken) {
+  Flow(Backend backend, AuthenticationFlow flow, String accessToken, Device device) {
     this.backend = backend;
     this.flow = flow;
     this.accessToken = accessToken;
+    this.device = device;
   }
 
   /**
@@ -135,6 +139,33 @@ public class Flow {
    */
   public String getClientName() {
     return flow.getClientName();
+  }
+
+  /**
+   * Returns this flow with the device of the person. The session that the sign-in creates stores the device, so that the
+   * person can later recognize it in the list of {@link AccountReference#sessions()}.
+   *
+   * <p>
+   * The backend does not see the browser, so the application passes the values on:
+   *
+   * <pre>{@code
+   * Device device = Device.newBuilder()
+   *     .setAddress(request.remoteAddress().hostAddress())
+   *     .setUserAgent(Objects.requireNonNullElse(request.getHeader("User-Agent"), ""))
+   *     .build();
+   * authentication.flow(id).get()
+   *     .compose(flow -> flow.withDevice(device).password("anne", password));
+   * }</pre>
+   *
+   * <p>
+   * The flow that the next step returns has the same device. A flow that is read again with {@link FlowReference#get()}
+   * has none.
+   *
+   * @param device the IP address and the user agent of the browser. Each value is cut to 500 characters
+   * @return a flow at the same step, with this device
+   */
+  public Flow withDevice(Device device) {
+    return new Flow(backend, flow, accessToken, Objects.requireNonNull(device, "device"));
   }
 
   /**
@@ -260,7 +291,8 @@ public class Flow {
 
   /**
    * Returns the tokens of the new session. Only the last step of a {@code sign-in} flow has them, and only in the
-   * object that the step returned.
+   * object that the step returned. When the person signs in to a client application on another device, that device gets
+   * the tokens, and this method returns {@code null}.
    *
    * @return the tokens, or {@code null} at every other step and in every other flow
    */
@@ -290,6 +322,7 @@ public class Flow {
 
   private Future<Flow> continueFlow(ContinueFlowRequest.Builder request) {
     return backend.send(AuthenticationServiceGrpcClient.ContinueFlow, request.setId(flow.getId()).setRevision(flow
-        .getRevision()).setAccessToken(accessToken).build()).map(next -> new Flow(backend, next, accessToken));
+        .getRevision()).setAccessToken(accessToken).setDevice(device).build()).map(next -> new Flow(backend, next, accessToken,
+            device));
   }
 }

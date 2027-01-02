@@ -53,8 +53,30 @@ The backend stores the Argon2id hash of a password, and never the password itsel
 and its cost. When a new version of the backend uses other values, the existing passwords still work. After the next
 sign-in of a person, the backend replaces their stored hash with one that uses the new values.
 
-A password can expire. A person whose password has expired chooses a different one during the sign-in, and gets a session
-only after that.
+A password can expire. A person whose password has expired chooses a different one during the sign-in, and gets a
+session only after that.
+
+## Sessions
+
+A complete sign-in creates a session. It ends 30 days after the sign-in, or earlier when its tokens are not refreshed
+for 7 days. It also ends in the following cases:
+
+- The person signs out.
+- An administrator ends the session or disables the account.
+- The person changes or recovers their password, which ends all sessions of the account.
+- A refresh token is used a second time. This means that someone has copied the token.
+
+The backend stores where a session is used, so that people can recognize their sessions in a list:
+
+| Detail         | Where it comes from                                                                     |
+| -------------- | --------------------------------------------------------------------------------------- |
+| IP address     | The application sends it with the sign-in and with each refresh                         |
+| User agent     | The application sends it with the sign-in and with each refresh                         |
+| Last seen      | The backend sets it when the tokens are refreshed, at most once a minute                |
+| Client application | The backend sets it when the person signed in from a command-line tool or a similar program |
+
+The address and the user agent are optional. The backend deletes all details when the session ends, so they are not a
+history of the sign-ins.
 
 ## Tokens
 
@@ -66,10 +88,6 @@ The following table lists the tokens that the backend issues:
 | Refresh token     | Until the session ends | Is exchanged for new tokens. It can be used once                        |
 | Transaction Token | 5 min                  | Identifies the account in the calls and events between services         |
 | Service token     | 5 min                  | Identifies a service in a call or an event that no request caused. It gives no access to records |
-
-A session ends 30 days after the sign-in, or earlier when its tokens are not refreshed for 7 days. It also ends when the
-person signs out, when an administrator ends it, or when a refresh token is used a second time. The last case means that
-someone has copied the token.
 
 ### Transaction Tokens
 
@@ -94,7 +112,19 @@ The backend is an OpenID Connect provider. People can use their account to sign 
 Grafana. The application sends the browser to the backend and gets an ID token and an access token in return. This
 access token only gives access to the profile of the person, not to any records.
 
+### Command-line tools
+
+A command-line tool often runs on a server without a browser. The tool shows a link with a code, and the person opens it
+on another device, such as their laptop. After they have signed in there, the tool gets an access token, a refresh
+token, and an ID token.
+
+These tokens belong to a session of their own. The session is not connected to the browser, so ending one of them does
+not end the other. The access token gives access to everything that the account can access, in the same way as the
+access token of your own application. Only a client application with the option `device_sign_in` can sign people in like
+this.
+
 ## Related
 
 - [Build a login page](../how-to/build-a-login-page.md)
 - [Sign in to another application](../how-to/sign-in-to-another-application.md)
+- [Sign in from a command-line tool](../how-to/sign-in-from-a-command-line-tool.md)

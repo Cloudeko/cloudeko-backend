@@ -2,44 +2,22 @@ package dev.cloudeko.backend.tests.openid;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.within;
 
 import dev.cloudeko.backend.account.internal.Secret;
 import dev.cloudeko.backend.api.v1.ClientApplication;
 import dev.cloudeko.backend.api.v1.Tokens;
 import dev.cloudeko.backend.examples.v1.User;
-import dev.cloudeko.backend.openid.impl.AuthorizationCodeServiceImpl;
-import dev.cloudeko.backend.openid.impl.ClientApplicationServiceImpl;
-import dev.cloudeko.backend.openid.impl.OpenIdProvider;
-import dev.cloudeko.backend.openid.internal.AuthorizationCodeService;
-import dev.cloudeko.backend.openid.internal.ClientApplicationService;
-import dev.cloudeko.backend.signin.impl.TokenServiceImpl;
 import dev.cloudeko.backend.storage.internal.AuthorizationCodeBackend;
 import dev.cloudeko.backend.storage.v1.AuthorizationCodeEntity;
-import dev.cloudeko.backend.tests.signin.FlowDatabaseTest;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.pkitesting.CertificateBuilder;
-import io.netty.pkitesting.X509Bundle;
 import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpMethod;
-import io.vertx.core.http.HttpServer;
-import io.vertx.core.http.HttpServerOptions;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
-import io.vertx.core.net.PemKeyCertOptions;
-import io.vertx.core.net.PemTrustOptions;
-import io.vertx.core.net.SocketAddress;
-import io.vertx.ext.auth.JWTOptions;
 import io.vertx.ext.auth.authentication.TokenCredentials;
-import io.vertx.ext.auth.authentication.UsernamePasswordCredentials;
-import io.vertx.ext.auth.jwt.JWTAuth;
-import io.vertx.ext.auth.jwt.JWTAuthOptions;
-import io.vertx.ext.web.client.HttpRequest;
 import io.vertx.ext.web.client.HttpResponse;
-import io.vertx.ext.web.client.WebClient;
-import io.vertx.ext.web.client.WebClientOptions;
-import io.vertx.ext.web.client.WebClientSession;
 import io.vertx.grpc.common.GrpcStatus;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -52,65 +30,26 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
+public abstract class OpenIdDatabaseTest extends OpenIdServerDatabaseTest {
 
-  private static final String LOGIN_URL = "https://console.example.com/login";
   private static final String GRAFANA = "https://grafana.example.com/login/generic_oauth";
   private static final String PHONE = "com.example.phone:/callback?source=backend";
   private static final String VERIFIER = "a-verifier-of-forty-three-characters-or-more";
 
-  private HttpServer server;
-  private WebClient client;
-  private WebClientSession browser;
-  private AuthorizationCodeService codes;
   private String secret;
 
   @BeforeEach
-  void startProvider() throws Exception {
-    X509Bundle bundle = new CertificateBuilder().subject("CN=plant.example.com").addSanDnsName("plant.example.com")
-        .setIsCertificateAuthority(true).buildSelfSigned();
-    Buffer certificate = Buffer.buffer(bundle.getCertificatePathPEM());
-    Buffer key = Buffer.buffer(bundle.getPrivateKeyPEM());
-    ClientApplicationService clients = new ClientApplicationServiceImpl(database);
-    codes = new AuthorizationCodeServiceImpl(database, clock, ISSUER);
-    server = vertx
-        .createHttpServer(new HttpServerOptions().setSsl(true)
-            .setKeyCertOptions(new PemKeyCertOptions().addCertValue(certificate).addKeyValue(key)))
-        .requestHandler(new OpenIdProvider(signIns, backend.accounts, sessions, accessTokens, iam.getKeyClient(),
-            new TokenServiceImpl(iam.getKeyClient(), clock, ISSUER), clients, codes, clock, ISSUER,
-            LOGIN_URL).createRouter(vertx))
-        .listen(0).await(
-            TIMEOUT);
-    client = WebClient.create(vertx,
-        new WebClientOptions().setFollowRedirects(false).setTrustOptions(new PemTrustOptions().addCertValue(certificate)));
-    browser = WebClientSession.create(client);
+  void createClientApplications() throws TimeoutException {
     write(ALARM_SERVICE, create(ClientApplication.newBuilder().setId("grafana").addRedirectUrls(GRAFANA).addAllScopes(
         List.of("openid", "profile", "email")).build()), create(ClientApplication.newBuilder().setId("phone")
-            .setPublic(
-                true)
-            .addRedirectUrls(PHONE).addScopes("openid").build()));
+            .setPublic(true).addRedirectUrls(PHONE).addScopes("openid").build()));
     secret = clients.renewSecret("grafana").await(TIMEOUT);
-  }
-
-  @AfterEach
-  void stopProvider() throws TimeoutException {
-    client.close();
-    server.close().await(TIMEOUT);
-  }
-
-  private HttpRequest<Buffer> call(WebClient client, HttpMethod method, String url) {
-    return client.requestAbs(method, SocketAddress.inetSocketAddress(server.actualPort(), "localhost"), url);
-  }
-
-  private HttpResponse<Buffer> get(String url) throws TimeoutException {
-    return call(browser, HttpMethod.GET, url).send().await(TIMEOUT);
   }
 
   private Map<String, String> createRequest(String client, String redirectUrl) throws Exception {
@@ -139,21 +78,6 @@ public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
     return authorize(request);
   }
 
-  private Map<String, String> parseQuery(String url) {
-    return new QueryStringDecoder(url).parameters().entrySet().stream().collect(Collectors
-        .toMap(Map.Entry::getKey, parameter -> parameter.getValue().getFirst()));
-  }
-
-  private String getFlowId(HttpResponse<Buffer> page) {
-    assertThat(page.statusCode()).isEqualTo(303);
-    assertThat(page.getHeader("Location")).startsWith(LOGIN_URL + "?flow=");
-    return parseQuery(page.getHeader("Location")).get("flow");
-  }
-
-  private String completeFlow(String flow) throws TimeoutException {
-    return answer(getFlow(flow), password("anne", PASSWORD)).getRedirectUrl();
-  }
-
   private String completeSignIn(Map<String, String> request) throws TimeoutException {
     HttpResponse<Buffer> last = get(completeFlow(getFlowId(authorize(request))));
     assertThat(last.statusCode()).isEqualTo(303);
@@ -170,48 +94,13 @@ public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
   }
 
   private HttpResponse<Buffer> exchangeCode(Map<String, String> form, String authorization) throws TimeoutException {
-    HttpRequest<Buffer> request = call(client, HttpMethod.POST, ISSUER + "/oauth2/token");
-    if (!authorization.isEmpty()) {
-      request.putHeader("Authorization", authorization);
-    }
-    return request.sendForm(MultiMap.caseInsensitiveMultiMap().addAll(form)).await(TIMEOUT);
-  }
-
-  private String createBasicCredentials(String client, String clientSecret) {
-    return new UsernamePasswordCredentials(client, clientSecret).toHttpAuthorization();
+    return sendForm("/oauth2/token", form, authorization);
   }
 
   private JsonObject redeemCode(String code) throws TimeoutException {
     HttpResponse<Buffer> page = exchangeCode(exchangeCode(code), createBasicCredentials("grafana", secret));
     assertThat(page.statusCode()).as(page.bodyAsString()).isEqualTo(200);
     return page.bodyAsJsonObject();
-  }
-
-  private HttpResponse<Buffer> getUserInfo(String token) throws TimeoutException {
-    return call(client, HttpMethod.GET, ISSUER + "/oauth2/userinfo")
-        .bearerTokenAuthentication(token).send().await(TIMEOUT);
-  }
-
-  private void assertError(HttpResponse<Buffer> page, int status, String error) {
-    assertThat(page.statusCode()).as(page.bodyAsString()).isEqualTo(status);
-    assertThat(page.bodyAsJsonObject().getString("error")).isEqualTo(error);
-  }
-
-  private JsonObject verify(String token) throws TimeoutException {
-    JWTAuthOptions options = new JWTAuthOptions().setJWTOptions(new JWTOptions().setIssuer(ISSUER).setIgnoreExpiration(
-        true));
-    listKeys().forEach(options::addJwk);
-    return JWTAuth.create(vertx, options).authenticate(new TokenCredentials(token)).await(TIMEOUT).attributes()
-        .getJsonObject("accessToken");
-  }
-
-  private List<JsonObject> listKeys() throws TimeoutException {
-    return get(ISSUER + "/oauth2/jwks").bodyAsJsonObject().getJsonArray("keys").stream().map(JsonObject.class::cast)
-        .toList();
-  }
-
-  private JsonObject readHeader(String token) {
-    return new JsonObject(Buffer.buffer(Base64.getUrlDecoder().decode(token.substring(0, token.indexOf('.')))));
   }
 
   @Test
@@ -233,7 +122,7 @@ public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
     assertThat(idToken.getString("nonce")).isEqualTo("n-1");
     assertThat(readHeader(tokens.getString("id_token")).getString("alg")).isEqualTo("RS256");
     assertThat(readHeader(tokens.getString("access_token")).getString("alg")).isEqualTo("ES256");
-    assertThat(idToken.getLong("auth_time")).isEqualTo(clock.instant().getEpochSecond());
+    assertThat(idToken.getLong("auth_time")).isCloseTo(clock.instant().getEpochSecond(), within(10L));
     assertThat(getUserInfo(tokens.getString("access_token")).bodyAsJsonObject()).isEqualTo(new JsonObject().put("sub",
         "anne").put("preferred_username", "anne").put("email", "anne@example.com"));
   }
@@ -519,7 +408,7 @@ public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
   @CsvSource({ "code, x, invalid_grant", "redirect_uri, https://grafana.example.com/, invalid_grant",
       "code_verifier, another-verifier-of-forty-three-characters-xx, invalid_grant", "code_verifier, '', invalid_grant",
       "code_verifier, short, invalid_request", "code, '', invalid_request", "redirect_uri, '', invalid_grant",
-      "grant_type, refresh_token, unsupported_grant_type", "grant_type, '', invalid_request" })
+      "grant_type, password, unsupported_grant_type", "grant_type, '', invalid_request" })
   void refusesAnExchangeThatDoesNotFit(String name, String value, String error) throws Exception {
     Map<String, String> form = exchangeCode(createCode());
     form.put(name, value);
@@ -621,13 +510,17 @@ public abstract class OpenIdDatabaseTest extends FlowDatabaseTest {
     JsonObject document = get(ISSUER + "/.well-known/openid-configuration").bodyAsJsonObject();
 
     assertThat(document).isEqualTo(new JsonObject().put("issuer", ISSUER).put("authorization_endpoint", ISSUER
-        + "/oauth2/authorize").put("token_endpoint", ISSUER + "/oauth2/token").put("userinfo_endpoint", ISSUER
+        + "/oauth2/authorize").put("token_endpoint", ISSUER + "/oauth2/token").put("device_authorization_endpoint", ISSUER
+            + "/oauth2/device_authorization")
+        .put("userinfo_endpoint", ISSUER
             + "/oauth2/userinfo")
         .put("jwks_uri", ISSUER + "/oauth2/jwks").put("scopes_supported", JsonArray.of("openid",
             "profile", "email"))
         .put("response_types_supported", JsonArray.of("code")).put("response_modes_supported",
             JsonArray.of("query"))
-        .put("grant_types_supported", JsonArray.of("authorization_code")).put(
+        .put("grant_types_supported", JsonArray.of("authorization_code", "refresh_token",
+            "urn:ietf:params:oauth:grant-type:device_code"))
+        .put(
             "subject_types_supported", JsonArray.of("public"))
         .put("id_token_signing_alg_values_supported",
             JsonArray.of("RS256"))

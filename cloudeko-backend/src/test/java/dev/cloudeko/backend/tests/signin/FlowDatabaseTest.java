@@ -58,9 +58,8 @@ public abstract class FlowDatabaseTest extends RecordDatabaseTest {
   void createFlows() throws TimeoutException {
     savePeopleCollections();
     accessTokens = backend.accessTokens;
-    flows = new FlowServiceImpl(database, rootKey, clock, iam, backend.accounts, sessions, accessTokens,
-        ISSUER, true);
-    signIns = new SignInServiceImpl(database, clock, flows, accessTokens);
+    flows = new FlowServiceImpl(database, rootKey, clock, iam, backend.accounts, accessTokens, ISSUER, true);
+    signIns = new SignInServiceImpl(database, clock, flows, sessions, accessTokens);
     write(ALARM_SERVICE,
         create(User.newBuilder().setId("anne").setUsername("Anne").setEmail("Anne@example.com").build(), PASSWORD),
         create(User.newBuilder().setId("bob").setUsername("bob").build(), PASSWORD));

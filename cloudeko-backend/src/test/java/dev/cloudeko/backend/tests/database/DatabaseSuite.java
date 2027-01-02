@@ -11,12 +11,14 @@ import dev.cloudeko.backend.tests.client.LoginPageDatabaseTest;
 import dev.cloudeko.backend.tests.client.RecordClientDatabaseTest;
 import dev.cloudeko.backend.tests.client.StreamClientDatabaseTest;
 import dev.cloudeko.backend.tests.migration.CollectionServiceDatabaseTest;
+import dev.cloudeko.backend.tests.openid.DeviceSignInDatabaseTest;
 import dev.cloudeko.backend.tests.openid.OpenIdDatabaseTest;
 import dev.cloudeko.backend.tests.record.RecordAccessDatabaseTest;
 import dev.cloudeko.backend.tests.record.RecordWriteDatabaseTest;
 import dev.cloudeko.backend.tests.record.WatchDatabaseTest;
 import dev.cloudeko.backend.tests.service.ConnectionDatabaseTest;
 import dev.cloudeko.backend.tests.signin.AccountFlowDatabaseTest;
+import dev.cloudeko.backend.tests.signin.SessionDatabaseTest;
 import dev.cloudeko.backend.tests.signin.SignInDatabaseTest;
 import dev.cloudeko.backend.tests.signin.SignInServiceDatabaseTest;
 import dev.cloudeko.backend.tests.signin.TransactionTokenDatabaseTest;
@@ -227,6 +229,24 @@ public abstract class DatabaseSuite {
 
   @Nested
   class LoginPage extends LoginPageDatabaseTest {
+
+    @Override
+    protected TestDatabase testDatabase() {
+      return DatabaseSuite.this.testDatabase();
+    }
+  }
+
+  @Nested
+  class Sessions extends SessionDatabaseTest {
+
+    @Override
+    protected TestDatabase testDatabase() {
+      return DatabaseSuite.this.testDatabase();
+    }
+  }
+
+  @Nested
+  class DeviceSignIns extends DeviceSignInDatabaseTest {
 
     @Override
     protected TestDatabase testDatabase() {

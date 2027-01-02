@@ -1,6 +1,7 @@
 package dev.cloudeko.backend.signin.impl;
 
 import com.google.protobuf.util.Timestamps;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.internal.Secret;
 import dev.cloudeko.backend.account.internal.SecretCipher;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
@@ -25,12 +26,14 @@ class FlowStore {
 
   private final FlowBackend flows;
   private final ClientApplicationBackend clients;
+  private final SessionClient sessions;
   private final SecretCipher cipher;
   private final InstantSource clock;
 
-  FlowStore(Database database, SecretCipher cipher, InstantSource clock) {
+  FlowStore(Database database, SessionClient sessions, SecretCipher cipher, InstantSource clock) {
     this.flows = new FlowBackend(database);
     this.clients = new ClientApplicationBackend(database);
+    this.sessions = sessions;
     this.cipher = cipher;
     this.clock = clock;
   }
@@ -45,9 +48,18 @@ class FlowStore {
         url -> entity.setProviderStateHash(new Secret(new QueryStringDecoder(url).parameters().get("state").getFirst())
             .hash()));
     Flow flow = new Flow(entity.build(), challenges);
-    return flows.execute(flows.delete().where(Filter.lte("expire_time", time)))
+    return flows.table().returning(flows.delete().where(Filter.lte("expire_time", time)))
+        .compose(this::endUnusedSessions)
         .compose(_ -> flows.insert(flow.toEntity(cipher)))
         .map(flow);
+  }
+
+  /**
+   * Ends the sessions whose tokens no device got, because the browser never returned with the completion code.
+   */
+  private Future<?> endUnusedSessions(List<FlowEntity> expiredFlows) {
+    return Future.join(expiredFlows.stream().filter(FlowEntity::hasEncryptedRefreshToken).map(flow -> sessions.end(flow
+        .getSession())).toList());
   }
 
   Future<Optional<Flow>> find(String id) {

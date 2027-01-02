@@ -1,6 +1,7 @@
 package dev.cloudeko.backend.signin.internal;
 
-import dev.cloudeko.backend.account.internal.Session;
+import dev.cloudeko.backend.access.internal.Session;
+import dev.cloudeko.backend.api.v1.Device;
 import dev.cloudeko.backend.api.v1.Tokens;
 import io.vertx.core.Future;
 import io.vertx.ext.auth.User;
@@ -27,8 +28,10 @@ public interface AccessTokenService extends AuthenticationProvider {
 
   /**
    * Exchanges a refresh token for new tokens of the same session, and extends the session.
+   *
+   * @param device the device that the session has from now on, or an empty message to keep the current one
    */
-  Future<Tokens> refresh(String refreshToken);
+  Future<Tokens> refresh(String refreshToken, Device device);
 
   /**
    * Ends the session of an access token.

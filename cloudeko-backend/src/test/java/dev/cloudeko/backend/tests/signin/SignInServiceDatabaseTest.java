@@ -9,7 +9,7 @@ import dev.cloudeko.backend.api.v1.ClientApplication;
 import dev.cloudeko.backend.api.v1.Method;
 import dev.cloudeko.backend.examples.v1.User;
 import dev.cloudeko.backend.signin.internal.SignIn;
-import dev.cloudeko.backend.signin.internal.SignInRequest;
+import dev.cloudeko.backend.signin.internal.SignInRequest.BrowserSignIn;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import java.time.Duration;
 import java.util.Optional;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 public abstract class SignInServiceDatabaseTest extends FlowDatabaseTest {
 
   private static final String REDIRECT_URL = "https://grafana.example.com/callback";
-  private static final SignInRequest REQUEST = new SignInRequest("grafana", REDIRECT_URL, "openid email",
+  private static final BrowserSignIn REQUEST = new BrowserSignIn("grafana", REDIRECT_URL, "openid email",
       "a b&c", "n-1", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
 
   private final Secret browserSecret = Secret.create();
@@ -60,8 +60,8 @@ public abstract class SignInServiceDatabaseTest extends FlowDatabaseTest {
     SignIn signIn = complete(flow, browserSecret, code).orElseThrow();
 
     assertThat(signIn.request()).isEqualTo(REQUEST);
-    assertThat(signIn.session().getAccount()).isEqualTo("anne");
-    assertThat(sessions.find(signIn.session().getId()).await(TIMEOUT)).isPresent();
+    assertThat(signIn.session().account()).isEqualTo("anne");
+    assertThat(sessions.find(signIn.session().id()).await(TIMEOUT)).isPresent();
   }
 
   @Test

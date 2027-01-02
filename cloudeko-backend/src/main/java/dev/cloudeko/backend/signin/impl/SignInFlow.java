@@ -3,10 +3,11 @@ package dev.cloudeko.backend.signin.impl;
 import dev.cloudeko.backend.access.internal.AccountClient;
 import dev.cloudeko.backend.access.internal.AccountName;
 import dev.cloudeko.backend.access.internal.ExchangeClient;
+import dev.cloudeko.backend.access.internal.SessionClient;
 import dev.cloudeko.backend.account.internal.Account;
 import dev.cloudeko.backend.account.internal.AccountService;
 import dev.cloudeko.backend.account.internal.Secret;
-import dev.cloudeko.backend.account.internal.SessionService;
+import dev.cloudeko.backend.account.internal.SecretCipher;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow;
 import dev.cloudeko.backend.api.v1.AuthenticationFlow.Status;
 import dev.cloudeko.backend.api.v1.Challenge;
@@ -19,6 +20,7 @@ import dev.cloudeko.iam.authentication.v1.Factor;
 import dev.cloudeko.iam.authentication.v1.Result;
 import dev.cloudeko.iam.authentication.v1.TokenSet;
 import io.vertx.core.Future;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -26,19 +28,18 @@ import java.util.stream.Stream;
 class SignInFlow extends FlowDefinition {
   private final AccountClient client;
   private final AccountService accounts;
-  private final SessionService sessions;
-  private final AccessTokenServiceImpl accessTokens;
+  private final SessionClient sessions;
+  private final SecretCipher cipher;
   private final String issuer;
   private final boolean hasProviders;
 
-  SignInFlow(FlowStore store, ExchangeClient exchanges, AccountClient client,
-      AccountService accounts,
-      SessionService sessions, AccessTokenServiceImpl accessTokens, String issuer, boolean hasProviders) {
+  SignInFlow(FlowStore store, ExchangeClient exchanges, AccountClient client, AccountService accounts, SessionClient sessions,
+      SecretCipher cipher, String issuer, boolean hasProviders) {
     super("sign-in", store, exchanges);
     this.client = client;
     this.accounts = accounts;
     this.sessions = sessions;
-    this.accessTokens = accessTokens;
+    this.cipher = cipher;
     this.issuer = issuer;
     this.hasProviders = hasProviders;
   }
@@ -80,7 +81,7 @@ class SignInFlow extends FlowDefinition {
 
   @Override
   Future<AuthenticationFlow> complete(Flow flow, Result result) {
-    Tokens tokens = accessTokens.toTokens(findCredential(result, TokenSet.getDefaultInstance()).orElseThrow(
+    Tokens tokens = sessions.toTokens(findCredential(result, TokenSet.getDefaultInstance()).orElseThrow(
         () -> new IllegalStateException("Cloudeko IAM issued no tokens for a sign-in.")));
     FlowEntity.Builder changes = flow.entity().toBuilder().setSession(tokens.getSession());
     String redirectUrl = "";
@@ -89,10 +90,15 @@ class SignInFlow extends FlowDefinition {
       changes.setCompletionCodeHash(code.hash());
       redirectUrl = issuer + "/oauth2/continue?flow=" + flow.entity().getId() + "&completion_code=" + code.value();
     }
-    AuthenticationFlow tokenChanges = AuthenticationFlow.newBuilder().setTokens(tokens).setRedirectUrl(redirectUrl).build();
-    return sessions.create(AccountName.create(result.getAccount()).id(), tokens.getSession())
-        .compose(_ -> super.complete(new Flow(changes.build(), flow.challenges()), result))
-        .map(step -> step.toBuilder().mergeFrom(tokenChanges).build())
+    AuthenticationFlow.Builder stepChanges = AuthenticationFlow.newBuilder().setRedirectUrl(redirectUrl);
+    String userCode = flow.entity().getUserCode();
+    if (userCode.isEmpty()) {
+      stepChanges.setTokens(tokens);
+    } else {
+      changes.setEncryptedRefreshToken(cipher.encrypt(userCode, tokens.getRefreshToken().getBytes(StandardCharsets.UTF_8)));
+    }
+    return super.complete(new Flow(changes.build(), flow.challenges()), result)
+        .map(step -> step.toBuilder().mergeFrom(stepChanges.build()).build())
         .recover(failure -> sessions.end(tokens.getSession()).transform(_ -> Future.failedFuture(failure)));
   }
 
@@ -106,9 +112,8 @@ class SignInFlow extends FlowDefinition {
   }
 
   private Future<AuthenticationFlow> continueExchange(Flow flow, String exchange, long revision, ContinueFlowRequest request) {
-    return exchanges.continueExchange(exchange, revision, ChallengeAnswer.create(request).message())
-        .compose(next -> saveNextStep(flow,
-            next));
+    return exchanges.continueExchange(exchange, revision, ChallengeAnswer.create(request).message(), request.getDevice())
+        .compose(next -> saveNextStep(flow, next));
   }
 
   private Future<Exchange> startExchange(Flow flow, String identifier) {

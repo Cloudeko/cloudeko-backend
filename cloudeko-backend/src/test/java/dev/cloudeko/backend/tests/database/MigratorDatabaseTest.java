@@ -35,7 +35,7 @@ public abstract class MigratorDatabaseTest extends DatabaseTest {
     migrate();
 
     for (String table : List.of("iam_account", "iam_session", "backend_client_application", "backend_collection_version",
-        "backend_flow")) {
+        "backend_flow", "backend_device_authorization")) {
       assertThat(pool.query("SELECT * FROM " + table).execute().await(TIMEOUT).size()).isZero();
     }
   }
@@ -45,7 +45,7 @@ public abstract class MigratorDatabaseTest extends DatabaseTest {
     migrate();
     migrate();
 
-    assertThat(countMigrations()).isEqualTo(4);
+    assertThat(countMigrations()).isEqualTo(3);
   }
 
   @Test
@@ -57,7 +57,7 @@ public abstract class MigratorDatabaseTest extends DatabaseTest {
 
     Future.join(firstMigration, secondMigration).eventually(otherPool::close).await(TIMEOUT);
 
-    assertThat(countMigrations()).isEqualTo(4);
+    assertThat(countMigrations()).isEqualTo(3);
   }
 
   @Test

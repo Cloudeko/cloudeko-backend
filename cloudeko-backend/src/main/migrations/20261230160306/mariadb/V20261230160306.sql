@@ -1,4 +1,4 @@
-CREATE TABLE `backend_client_application` (`id` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL, `etag` VARCHAR(22) COLLATE utf8mb4_bin NOT NULL, `display_name` VARCHAR(200) NOT NULL, `redirect_urls` JSON NULL, `scopes` JSON NULL, `public` BOOLEAN NOT NULL, `create_time` DATETIME(6) NULL DEFAULT (UTC_TIMESTAMP(6)), CONSTRAINT `pk_backend_client_application` PRIMARY KEY (`id`));
+CREATE TABLE `backend_client_application` (`id` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL, `etag` VARCHAR(22) COLLATE utf8mb4_bin NOT NULL, `display_name` VARCHAR(200) NOT NULL, `redirect_urls` JSON NULL, `scopes` JSON NULL, `public` BOOLEAN NOT NULL, `create_time` DATETIME(6) NULL DEFAULT (UTC_TIMESTAMP(6)), `device_sign_in` BOOLEAN NOT NULL DEFAULT FALSE, CONSTRAINT `pk_backend_client_application` PRIMARY KEY (`id`));
 
 ALTER TABLE `backend_client_application` COMMENT = 'A client application, in the table `backend_client_application`. The field numbers are the ones of
 `cloudeko.backend.v1.ClientApplication`.';
@@ -22,21 +22,12 @@ CREATE INDEX `ix_backend_event_service_collection_trigger_name_sequence` ON `bac
 
 ALTER TABLE `backend_event` COMMENT = 'A write that a trigger has not processed yet, in the table `backend_event`.';
 
-CREATE TABLE `backend_session` (`id` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL, `account` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL, `sign_in_time` DATETIME(6) NULL, `expire_time` DATETIME(6) NULL, `cookie_hash` VARBINARY(32) NULL COMMENT 'The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application.', CONSTRAINT `pk_backend_session` PRIMARY KEY (`id`));
-
-CREATE INDEX `ix_backend_session_account` ON `backend_session` (`account`);
-
-CREATE INDEX `ix_backend_session_expire_time` ON `backend_session` (`expire_time`);
-
-CREATE INDEX `ix_backend_session_cookie_hash` ON `backend_session` (`cookie_hash`);
-
-ALTER TABLE `backend_session` COMMENT = 'The details of a session that Cloudeko IAM does not store, in the table `backend_session`.';
-
 CREATE TABLE `backend_flow` (`id` VARCHAR(43) COLLATE utf8mb4_bin NOT NULL, `definition` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL, `exchange` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL COMMENT 'The exchange in Cloudeko IAM for the current step, and its revision. Empty until the person has entered a username
 or an email address.', `exchange_revision` BIGINT NOT NULL, `provider_exchange` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL COMMENT 'The exchange in Cloudeko IAM for a sign-in at an identity provider. The person can use either this one or
 `exchange`.', `provider_state_hash` VARBINARY(32) NULL COMMENT 'The SHA-256 hash of the parameter `state`, which the identity provider returns to the callback.', `account` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL COMMENT 'The id of the account that started the flow, or of the account that signs in.', `revision` BIGINT NOT NULL COMMENT 'The revision, which increases with every step. A request with an older revision fails.', `failure_count` INT NOT NULL COMMENT 'The number of wrong attempts.', `status` VARCHAR(30) COLLATE utf8mb4_bin NOT NULL, `encrypted_challenges` LONGBLOB NOT NULL COMMENT 'The challenges of the step, as an `AuthenticationFlow` that is encrypted with the root key. They can contain the
 secret of a new authenticator app.', `expire_time` DATETIME(6) NULL, `client` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL COMMENT 'The request of a client application. Empty when the sign-in is not for a client application.', `redirect_url` LONGTEXT NOT NULL, `scope` LONGTEXT NOT NULL, `state` LONGTEXT NOT NULL, `nonce` LONGTEXT NOT NULL, `code_challenge` VARCHAR(43) COLLATE utf8mb4_bin NOT NULL, `cookie_hash` VARBINARY(32) NULL COMMENT 'The SHA-256 hashes of the cookie of the browser that started the flow, and of the code that the browser gets when
-the flow is complete.', `completion_code_hash` VARBINARY(32) NULL, `session` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL COMMENT 'The id of the session that the completed flow created.', CONSTRAINT `pk_backend_flow` PRIMARY KEY (`id`));
+the flow is complete.', `completion_code_hash` VARBINARY(32) NULL, `session` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL COMMENT 'The id of the session that the completed flow created.', `user_code` VARCHAR(9) COLLATE utf8mb4_bin NOT NULL DEFAULT '' COMMENT 'The code of the device that the person signs in to. Empty when the sign-in is not for a device without a browser.', `encrypted_refresh_token` LONGBLOB NULL COMMENT 'The refresh token of the session, encrypted with the root key, until the browser returns with the completion code.
+Only a sign-in with a `user_code` has it.', CONSTRAINT `pk_backend_flow` PRIMARY KEY (`id`));
 
 CREATE INDEX `ix_backend_flow_expire_time` ON `backend_flow` (`expire_time`);
 
@@ -47,5 +38,14 @@ CREATE TABLE `backend_authorization_code` (`code_hash` VARBINARY(32) NOT NULL CO
 CREATE INDEX `ix_backend_authorization_code_expire_time` ON `backend_authorization_code` (`expire_time`);
 
 ALTER TABLE `backend_authorization_code` COMMENT = 'A code that a client application can exchange for tokens once, in the table `backend_authorization_code`.';
+
+CREATE TABLE `backend_device_authorization` (`device_code_hash` VARBINARY(32) NOT NULL COMMENT 'The SHA-256 hash of the code with which the device asks for its tokens.', `user_code` VARCHAR(9) COLLATE utf8mb4_bin NOT NULL COMMENT 'The code that the device shows to the person, such as `WDJB-MJHT`.', `client` VARCHAR(63) COLLATE utf8mb4_bin NOT NULL, `scope` LONGTEXT NOT NULL, `expire_time` DATETIME(6) NULL, `session` VARCHAR(100) COLLATE utf8mb4_bin NOT NULL COMMENT 'The id of the session that the person created, and its refresh token, encrypted with the root key. Empty until the
+person has signed in.', `encrypted_refresh_token` LONGBLOB NULL, CONSTRAINT `pk_backend_device_authorization` PRIMARY KEY (`device_code_hash`));
+
+CREATE UNIQUE INDEX `ux_backend_device_authorization_user_code` ON `backend_device_authorization` (`user_code`);
+
+CREATE INDEX `ix_backend_device_authorization_expire_time` ON `backend_device_authorization` (`expire_time`);
+
+ALTER TABLE `backend_device_authorization` COMMENT = 'A sign-in that a device without a browser has requested, in the table `backend_device_authorization`.';
 
 ALTER TABLE `backend_client_secret` ADD CONSTRAINT `fk_backend_client_secret_client_application` FOREIGN KEY (`client_application`) REFERENCES `backend_client_application` (`id`);

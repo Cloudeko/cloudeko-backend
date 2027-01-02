@@ -102,6 +102,7 @@ backend.collections().save(Alarm.getDefaultInstance());
 - How to: [Create the first administrator](docs/how-to/create-the-first-administrator.md)
 - How to: [Build a login page](docs/how-to/build-a-login-page.md)
 - How to: [Sign in to another application](docs/how-to/sign-in-to-another-application.md)
+- How to: [Sign in from a command-line tool](docs/how-to/sign-in-from-a-command-line-tool.md)
 - How to: [Build the native image](docs/how-to/build-the-native-image.md)
 - Reference: [Command](docs/reference/command.md)
 - Reference: [Collections](docs/reference/collections.md)

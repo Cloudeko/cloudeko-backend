@@ -53,7 +53,8 @@ abstract class FlowDefinition {
     }
     flow.checkMethod(answer.method());
     checkExchange(flow);
-    return exchanges.continueExchange(flow.entity().getExchange(), flow.entity().getExchangeRevision(), answer.message())
+    return exchanges.continueExchange(flow.entity().getExchange(), flow.entity().getExchangeRevision(), answer.message(),
+        request.getDevice())
         .compose(
             exchange -> saveNextStep(flow, exchange));
   }

@@ -145,7 +145,8 @@ message AuthenticationFlow {
   // The time at which the flow expires, which is 15 min after its start.
   google.protobuf.Timestamp expire_time = 7;
 
-  // The tokens of the new session. Only the response that completes a `sign-in` has them.
+  // The tokens of the new session. Only the response that completes a `sign-in` has them. They are not set when the
+  // person signs in to a client application on a device without a browser, because only that device gets them.
   Tokens tokens = 8;
 
   // The URL to which the application must send the browser, so that the person returns to the client application. It
@@ -222,6 +223,18 @@ message ContinueFlowRequest {
     // A new password, with 8 to 128 characters.
     PasswordAnswer new_password = 12;
   }
+
+  // The device that the person uses. The session that a completed `sign-in` creates keeps it. Optional.
+  Device device = 13;
+}
+
+// The device that a person uses, as the application sees it. The backend stores it with the session, so that people can
+// recognize their sessions in a list.
+message Device {
+  // The IP address, such as `203.0.113.7`. The backend stores the first 500 characters.
+  string address = 1;
+  // The header `User-Agent` of the request. The backend stores the first 500 characters.
+  string user_agent = 2;
 }
 
 // The account that a person names.
@@ -279,6 +292,9 @@ message Tokens {
 message RefreshSessionRequest {
   // The refresh token. Required.
   string refresh_token = 1;
+  // The device that the person uses. It replaces the device of the session. The session keeps its device when this is not
+  // set.
+  Device device = 2;
 }
 
 // The request of `SignOut`.

@@ -9,28 +9,6 @@ option java_multiple_files = true;
 option java_outer_classname = "SignInProto";
 option java_package = "dev.cloudeko.backend.storage.v1";
 
-// The details of a session that Cloudeko IAM does not store, in the table `backend_session`.
-message SessionEntity {
-  option (cloudeko.schema.v1.table) = {name: "backend_session"};
-
-  string id = 1 [(cloudeko.schema.v1.column) = {primary_key: true text: {length: 100 collation: [
-      {key: "mariadb" value: "utf8mb4_bin"},
-      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
-    ]}}];
-  string account = 2 [(cloudeko.schema.v1.column) = {
-    index: true
-    text: {length: 63 collation: [
-      {key: "mariadb" value: "utf8mb4_bin"},
-      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
-    ]}
-  }];
-  google.protobuf.Timestamp sign_in_time = 3;
-  google.protobuf.Timestamp expire_time = 4 [(cloudeko.schema.v1.column) = {index: true}];
-
-  // The SHA-256 hash of the cookie that a browser gets when a person signs in to a client application.
-  optional bytes cookie_hash = 5 [(cloudeko.schema.v1.column) = {index: true bytes: {length: 32}}];
-}
-
 // A sign-in that is in progress, or a change to how an account signs in, in the table `backend_flow`.
 message FlowEntity {
   option (cloudeko.schema.v1.table) = {name: "backend_flow"};
@@ -107,6 +85,16 @@ message FlowEntity {
       {key: "mariadb" value: "utf8mb4_bin"},
       {key: "sqlserver" value: "Latin1_General_100_BIN2"}
     ]}}];
+
+  // The code of the device that the person signs in to. Empty when the sign-in is not for a device without a browser.
+  string user_code = 22 [(cloudeko.schema.v1.column) = {text: {length: 9 default_value: "" collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+
+  // The refresh token of the session, encrypted with the root key, until the browser returns with the completion code.
+  // Only a sign-in with a `user_code` has it.
+  optional bytes encrypted_refresh_token = 23;
 }
 
 // A code that a client application can exchange for tokens once, in the table `backend_authorization_code`.
@@ -139,4 +127,32 @@ message AuthorizationCodeEntity {
 
   // Whether the code was used. The access token of the code is valid while this entity exists.
   bool redeemed = 10;
+}
+
+// A sign-in that a device without a browser has requested, in the table `backend_device_authorization`.
+message DeviceAuthorizationEntity {
+  option (cloudeko.schema.v1.table) = {name: "backend_device_authorization"};
+
+  // The SHA-256 hash of the code with which the device asks for its tokens.
+  bytes device_code_hash = 1 [(cloudeko.schema.v1.column) = {primary_key: true bytes: {length: 32}}];
+
+  // The code that the device shows to the person, such as `WDJB-MJHT`.
+  string user_code = 2 [(cloudeko.schema.v1.column) = {unique: true text: {length: 9 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string client = 3 [(cloudeko.schema.v1.column) = {text: {length: 63 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  string scope = 4;
+  google.protobuf.Timestamp expire_time = 5 [(cloudeko.schema.v1.column) = {index: true}];
+
+  // The id of the session that the person created, and its refresh token, encrypted with the root key. Empty until the
+  // person has signed in.
+  string session = 6 [(cloudeko.schema.v1.column) = {text: {length: 100 collation: [
+      {key: "mariadb" value: "utf8mb4_bin"},
+      {key: "sqlserver" value: "Latin1_General_100_BIN2"}
+    ]}}];
+  optional bytes encrypted_refresh_token = 7;
 }

@@ -1,7 +1,6 @@
 package dev.cloudeko.backend.access.internal;
 
 import dev.cloudeko.iam.authentication.v1.Factor;
-import dev.cloudeko.iam.authentication.v1.TokenSet;
 import io.vertx.core.Future;
 import java.util.List;
 
@@ -37,26 +36,4 @@ public interface AccountClient {
    * {@code FAILED_PRECONDITION} when the account has no password.
    */
   Future<Void> expirePassword(AccountName account);
-
-  /**
-   * Checks an access token and returns the id of its session. It fails with {@code UNAUTHENTICATED} when the token is
-   * not valid.
-   */
-  Future<String> authenticate(String accessToken);
-
-  /**
-   * Exchanges a refresh token for new tokens of the same session. It fails with {@code UNAUTHENTICATED} when the
-   * token is not valid or the session has ended.
-   */
-  Future<TokenSet> refresh(String refreshToken);
-
-  /**
-   * Ends a session by its id. This has no effect when the session has already ended.
-   */
-  Future<Void> endSession(String session);
-
-  /**
-   * Returns the id of a session, which is its name in Cloudeko IAM without the prefix.
-   */
-  String getSessionId(String name);
 }
