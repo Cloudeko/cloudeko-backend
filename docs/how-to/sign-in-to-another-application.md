@@ -47,3 +47,4 @@ client application.
 ## Related
 
 - [Sign in from a command-line tool](sign-in-from-a-command-line-tool.md)
+- [Build a page for client applications](../examples/build-a-page-for-client-applications.md)

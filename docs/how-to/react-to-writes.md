@@ -74,3 +74,7 @@ A trigger has the following behavior:
 - **Repeated events**: An event can be processed twice, for example when the program stops before the backend has
   deleted the event. The id of the event is the same both times, so your function can recognize it.
 - **Removal**: When you save the collection without the trigger, the backend deletes the events that were not processed.
+
+## Related
+
+- [Show a live list](../examples/show-a-live-list.md)

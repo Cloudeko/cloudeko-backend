@@ -4,6 +4,7 @@ import dev.cloudeko.backend.tests.access.AccessDatabaseTest;
 import dev.cloudeko.backend.tests.account.AccountAdministrationDatabaseTest;
 import dev.cloudeko.backend.tests.account.AccountDatabaseTest;
 import dev.cloudeko.backend.tests.client.AccountClientDatabaseTest;
+import dev.cloudeko.backend.tests.client.ApplicationPageDatabaseTest;
 import dev.cloudeko.backend.tests.client.CollectionClientDatabaseTest;
 import dev.cloudeko.backend.tests.client.ConnectionClientDatabaseTest;
 import dev.cloudeko.backend.tests.client.FilterClientDatabaseTest;
@@ -220,6 +221,15 @@ public abstract class DatabaseSuite {
 
   @Nested
   class AccountClient extends AccountClientDatabaseTest {
+
+    @Override
+    protected TestDatabase testDatabase() {
+      return DatabaseSuite.this.testDatabase();
+    }
+  }
+
+  @Nested
+  class ApplicationPages extends ApplicationPageDatabaseTest {
 
     @Override
     protected TestDatabase testDatabase() {

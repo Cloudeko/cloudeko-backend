@@ -100,4 +100,5 @@ Then call `backend.accounts(User.getDefaultInstance())` to use the accounts.
 
 - [Create the first administrator](create-the-first-administrator.md)
 - [Build a login page](build-a-login-page.md)
+- [Build an account administration page](../examples/build-an-account-administration-page.md)
 - [Collections](../reference/collections.md)

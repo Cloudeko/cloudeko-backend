@@ -120,3 +120,7 @@ This works for an account that was linked to the identity provider with the flow
 2. Pass the code that the person entered to `flow.code(code)`.
 
 3. Pass their new password to `flow.newPassword(password)`. This ends all sessions of the account.
+
+## Related
+
+- [Build an account settings page](../examples/build-an-account-settings-page.md)
