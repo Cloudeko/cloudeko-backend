@@ -48,7 +48,7 @@
     <cloudeko-schema.version>0.1.5</cloudeko-schema.version>
     <guava.version>32.1.2-jre</guava.version>
     <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
-    <awaitility.version>4.3.0</awaitility.version>
+    <awaitility.version>4.4.1</awaitility.version>
     <threeten-extra.version>1.11.0</threeten-extra.version>
     <java-otp.version>1.0.0</java-otp.version>
     <commons-codec.version>1.23.0</commons-codec.version>
